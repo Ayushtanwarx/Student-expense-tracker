@@ -29,7 +29,7 @@ export type AppTab =
   | 'transactions'
   | 'budget'
   | 'insights'
-  | 'games'
+  | 'badges'
   | 'settings';
 
 export type CategoryIconKey =
@@ -137,40 +137,37 @@ export interface SplitExpense {
 }
 
 export type BadgeId =
+  | 'monthly_goal'
   | 'first_step'
   | 'streak_3'
   | 'streak_7'
   | 'budget_guardian'
   | 'goal_getter'
-  | 'bill_splitter'
-  | 'quiz_whiz'
-  | 'spin_champion';
+  | 'bill_splitter';
 
 export interface BadgeDefinition {
   id: BadgeId;
   title: string;
   description: string;
   color: string;
-  xpReward: number;
+  metal: 'gold' | 'violet' | 'amber' | 'rose' | 'emerald' | 'sky' | 'indigo';
 }
 
-export interface DailyChallenge {
-  date: string;
-  title: string;
-  rewardXp: number;
-  completed: boolean;
+export interface EarnedBadgeRecord {
+  id: BadgeId;
+  earnedAt: number;
+  earnedMonth: string; // YYYY-MM
+  earnedBy: string;
+  detail: string;
 }
 
 export interface GamificationState {
-  xp: number;
   currentStreak: number;
   longestStreak: number;
   lastActiveDate: string | null;
   unlockedBadges: BadgeId[];
-  dailyChallenge: DailyChallenge | null;
-  quizHighScore: number;
-  arcadeHighScore: number;
-  spinsCount: number;
+  badgeRecords: Record<string, EarnedBadgeRecord>;
+  monthlyTrophies: EarnedBadgeRecord[];
 }
 
 export interface AppAlert {

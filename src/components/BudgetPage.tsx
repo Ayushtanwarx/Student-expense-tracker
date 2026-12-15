@@ -1,13 +1,14 @@
 import {
   AlertCircle,
   AlertTriangle,
+  Award,
   CalendarClock,
   Check,
   Plus,
   Target,
   Trash2,
 } from 'lucide-react';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { CURRENCIES, PAYMENT_METHODS } from '../constants/defaults';
 import {
   BudgetConfig,
@@ -35,6 +36,7 @@ interface BudgetPageProps {
   onAddRecurring: (item: Omit<RecurringExpense, 'id'>) => void;
   onToggleRecurring: (id: string) => void;
   onDeleteRecurring: (id: string) => void;
+  onViewBadges?: () => void;
 }
 
 const FREQUENCY_LABELS: Record<FixedFrequency, string> = {
@@ -105,6 +107,7 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
   onAddRecurring,
   onToggleRecurring,
   onDeleteRecurring,
+  onViewBadges,
 }) => {
   const symbol = CURRENCIES[currencyCode]?.symbol ?? '₹';
   const todayISO = getTodayISO();
@@ -134,7 +137,20 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
   const [goalSaved, setGoalSaved] = useState(
     savingsGoal ? String(savingsGoal.savedAmount) : ''
   );
-  const [showGoalEditor, setShowGoalEditor] = useState(!savingsGoal);
+  const [showGoalEditor, setShowGoalEditor] = useState(false);
+
+  // Keep savings goal form fields synced whenever external savingsGoal changes (e.g., reset or cleared)
+  useEffect(() => {
+    if (!savingsGoal) {
+      setGoalName('');
+      setGoalTarget('');
+      setGoalSaved('');
+    } else {
+      setGoalName(savingsGoal.name);
+      setGoalTarget(String(savingsGoal.targetAmount));
+      setGoalSaved(String(savingsGoal.savedAmount));
+    }
+  }, [savingsGoal]);
 
   const [showRecForm, setShowRecForm] = useState(false);
   const [recTitle, setRecTitle] = useState('');
@@ -281,11 +297,13 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
             </div>
             <div>
               <h3 className="text-base font-bold text-slate-900">Savings Goal</h3>
-              <p className="text-xs text-slate-500">Set a personal saving target</p>
+              <p className="text-xs text-slate-500">
+                Complete your goal to unlock a personalized 3D badge
+              </p>
             </div>
           </div>
 
-          {savingsGoal && !showGoalEditor && (
+          {savingsGoal && !showGoalEditor ? (
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -306,14 +324,23 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
                   setGoalName('');
                   setGoalTarget('');
                   setGoalSaved('');
-                  setShowGoalEditor(true);
+                  setShowGoalEditor(false);
                 }}
                 className="min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50"
               >
                 Remove
               </button>
             </div>
-          )}
+          ) : !savingsGoal && !showGoalEditor ? (
+            <button
+              type="button"
+              onClick={() => setShowGoalEditor(true)}
+              className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-xs font-bold text-white transition-colors"
+            >
+              <Plus className="w-4 h-4" />
+              Create Savings Goal
+            </button>
+          ) : null}
         </div>
 
         {savingsGoal && !showGoalEditor ? (
@@ -328,14 +355,22 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
                   </span>
                 </p>
               </div>
-              <span className="text-sm font-bold tabular-nums text-orange-600">
+              <span
+                className={`text-sm font-bold tabular-nums ${
+                  goalPct >= 100 ? 'text-emerald-600' : 'text-orange-600'
+                }`}
+              >
                 {goalPct}% saved
               </span>
             </div>
 
             <div className="h-3.5 w-full rounded-full bg-slate-100 overflow-hidden">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-[#FB923C] to-[#F97316] transition-all duration-300"
+                className={`h-full rounded-full transition-all duration-300 ${
+                  goalPct >= 100
+                    ? 'bg-gradient-to-r from-emerald-500 to-teal-500'
+                    : 'bg-gradient-to-r from-[#FB923C] to-[#F97316]'
+                }`}
                 style={{ width: `${goalPct}%` }}
               />
             </div>
@@ -343,9 +378,29 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 tabular-nums">
               <span>Your Progress</span>
               <span className="font-semibold text-slate-700">
-                {formatCurrency(goalRemaining, currencyCode)} Left
+                {goalRemaining === 0
+                  ? 'Goal reached!'
+                  : `${formatCurrency(goalRemaining, currencyCode)} Left`}
               </span>
             </div>
+
+            {goalPct >= 100 && (
+              <div className="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-xs font-bold text-amber-900">
+                  <Award className="w-4 h-4 text-amber-600 shrink-0" />
+                  <span>Goal completed! Your 3D badge has been gifted.</span>
+                </div>
+                {onViewBadges && (
+                  <button
+                    type="button"
+                    onClick={onViewBadges}
+                    className="min-h-[34px] px-3 py-1 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold"
+                  >
+                    View 3D Badge
+                  </button>
+                )}
+              </div>
+            )}
 
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <span className="text-xs font-medium text-slate-500 mr-1">
@@ -363,7 +418,7 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
               ))}
             </div>
           </div>
-        ) : (
+        ) : showGoalEditor ? (
           <form onSubmit={handleSaveGoal} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-medium text-slate-500 mb-1">
@@ -372,7 +427,7 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
               <input
                 type="text"
                 required
-                placeholder="e.g., New Laptop"
+                placeholder="e.g., Semester Fees, Tablet"
                 value={goalName}
                 onChange={(e) => setGoalName(e.target.value)}
                 className="w-full min-h-[44px] rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400"
@@ -387,7 +442,7 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
                 required
                 step="any"
                 min="1"
-                placeholder="e.g., 40000"
+                placeholder="Enter target amount"
                 value={goalTarget}
                 onChange={(e) => setGoalTarget(e.target.value)}
                 className="w-full min-h-[44px] rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm tabular-nums text-slate-900 placeholder:text-slate-400"
@@ -408,15 +463,13 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
               />
             </div>
             <div className="sm:col-span-3 flex items-center justify-end gap-2 pt-1">
-              {savingsGoal && (
-                <button
-                  type="button"
-                  onClick={() => setShowGoalEditor(false)}
-                  className="min-h-[40px] px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700"
-                >
-                  Cancel
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => setShowGoalEditor(false)}
+                className="min-h-[40px] px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700"
+              >
+                Cancel
+              </button>
               <button
                 type="submit"
                 className="min-h-[42px] px-5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold"
@@ -425,6 +478,10 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
               </button>
             </div>
           </form>
+        ) : (
+          <p className="text-sm text-slate-500 py-4 text-center">
+            No savings goal set yet. Create your own goal to track progress and earn a 3D badge when completed.
+          </p>
         )}
       </div>
 

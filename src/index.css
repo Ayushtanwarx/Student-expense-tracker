@@ -26,6 +26,34 @@
   }
 }
 
+/* 3D Badge Perspective & Metallic Flip Utilities */
+.badge-3d-scene {
+  perspective: 1100px;
+}
+
+.badge-3d-card {
+  transform-style: preserve-3d;
+  transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.badge-3d-card.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.badge-3d-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.badge-3d-back {
+  transform: rotateY(180deg);
+}
+
+.badge-3d-depth {
+  transform: translateZ(24px);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

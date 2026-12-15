@@ -15,7 +15,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import React from 'react';
-import { AVATAR_PRESETS, computeLevel } from '../constants/defaults';
+import { AVATAR_PRESETS, BADGE_DEFINITIONS } from '../constants/defaults';
 import {
   AppAlert,
   AppTab,
@@ -62,7 +62,7 @@ interface DashboardProps {
  * - Purple gradient Wallet Balance hero card with "+ Add Money" button
  * - Prominent Red/Amber Limit & Low-Wallet Alert Banners
  * - "Your Money" 4-card grid: Wallet Inward (+), Spent (Month), Today's Spend, Budget Left
- * - Obsidian Streak & XP action bar
+ * - Obsidian Streak & 3D Badges bar
  * - Monthly budget progress bar with 100% Red Limit Line
  * - Doughnut & 7-day Bar charts + Recent Top-ups & Expenses
  */
@@ -125,7 +125,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
       .join('') || 'ST';
   const avatarPreset =
     AVATAR_PRESETS.find((a) => a.id === profile.avatarId) ?? AVATAR_PRESETS[0];
-  const levelInfo = computeLevel(gamification.xp);
 
   const primaryAlert = alerts.find((a) => a.severity === 'danger') ?? alerts[0];
   const hasDangerAlert = alerts.some((a) => a.severity === 'danger');
@@ -162,9 +161,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
           <button
             type="button"
-            onClick={() => onNavigate('games')}
+            onClick={() => onNavigate('badges')}
             className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/20 hover:bg-white/30 backdrop-blur-md text-xs font-bold text-white transition-colors shrink-0"
-            title="View real streak, badges, and games"
+            title="View real streak and 3D badges"
           >
             <Flame className="w-4 h-4 text-amber-300" />
             <span className="tabular-nums">{gamification.currentStreak}d</span>
@@ -340,20 +339,20 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </div>
         </div>
 
-        {/* Obsidian Streak & Games Bar */}
+        {/* Obsidian Streak & 3D Badges Bar */}
         <button
           type="button"
-          onClick={() => onNavigate('games')}
+          onClick={() => onNavigate('badges')}
           className="w-full min-h-[52px] rounded-2xl bg-slate-950 hover:bg-slate-900 text-white px-4 py-3 flex items-center justify-between gap-3 transition-colors"
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <Sparkles className="w-4 h-4 text-violet-400 shrink-0" />
+            <Sparkles className="w-4 h-4 text-amber-300 shrink-0" />
             <span className="text-xs sm:text-sm font-semibold truncate">
-              Lv.{levelInfo.level} {levelInfo.title} · {gamification.xp} XP · {gamification.unlockedBadges.length} badges
+              {gamification.currentStreak}d real streak · {gamification.unlockedBadges.length}/{BADGE_DEFINITIONS.length} 3D badges earned
             </span>
           </div>
-          <span className="inline-flex items-center gap-1 text-xs font-semibold text-violet-300 shrink-0">
-            Play &amp; Earn
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-300 shrink-0">
+            3D Badges
             <ChevronRight className="w-4 h-4" />
           </span>
         </button>

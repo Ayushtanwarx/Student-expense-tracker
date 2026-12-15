@@ -2,11 +2,11 @@ import {
   AlertCircle,
   AlertTriangle,
   ArrowLeftRight,
+  Award,
   BarChart3,
   Bell,
   CheckCircle2,
   Flame,
-  Gamepad2,
   LayoutDashboard,
   PiggyBank,
   Plus,
@@ -16,11 +16,12 @@ import {
   X,
 } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BadgeGiftModal } from './components/Badge3DCard';
+import { BadgesPage } from './components/BadgesPage';
 import { BudgetPage } from './components/BudgetPage';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { Dashboard } from './components/Dashboard';
 import { ExpenseForm } from './components/ExpenseForm';
-import { GamesPage } from './components/GamesPage';
 import { InsightsPage } from './components/InsightsPage';
 import { OnboardingForm } from './components/OnboardingForm';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
@@ -41,6 +42,7 @@ import {
   BudgetConfig,
   Category,
   CurrencyCode,
+  EarnedBadgeRecord,
   Expense,
   GamificationState,
   IncomeEntry,
@@ -52,7 +54,7 @@ import {
   ToastMessage,
   UserProfile,
 } from './types/expense';
-import { formatCurrency, getMonthKey, getTodayISO } from './utils/formatters';
+import { formatCurrency, formatMonthLabel, getMonthKey, getTodayISO } from './utils/formatters';
 
 const DESKTOP_NAV_ITEMS: {
   id: AppTab;
@@ -63,7 +65,7 @@ const DESKTOP_NAV_ITEMS: {
   { id: 'transactions', label: 'Transactions', icon: ArrowLeftRight },
   { id: 'budget', label: 'My Plan', icon: PiggyBank },
   { id: 'insights', label: 'Report', icon: TrendingUp },
-  { id: 'games', label: 'Games & Streaks', icon: Gamepad2 },
+  { id: 'badges', label: 'Badges', icon: Award },
   { id: 'settings', label: 'Settings', icon: Settings },
 ];
 
@@ -72,9 +74,11 @@ const PAGE_TITLES: Record<AppTab, { title: string; subtitle: string }> = {
   transactions: { title: 'Transactions', subtitle: 'Expenses, inward money, and split bills' },
   budget: { title: 'My Plan', subtitle: 'Budget limits, savings goals, and fixed auto-cut bills' },
   insights: { title: 'Report & Insights', subtitle: 'Monthly trends and smart student tips' },
-  games: { title: 'Games & Streaks', subtitle: 'Keep your real streak alive, play games, and collect badges' },
+  badges: { title: '3D Badges & Streaks', subtitle: 'Complete your monthly goal to earn personalized 3D badges' },
   settings: { title: 'Settings', subtitle: 'Profile, categories, and CSV backup' },
 };
+
+const VALID_BADGE_IDS = new Set<BadgeId>(BADGE_DEFINITIONS.map((b) => b.id));
 
 function getYesterdayISO(): string {
   const d = new Date();
@@ -114,7 +118,6 @@ function processDueFixedExpenses(
     if (freq === 'daily') {
       if (item.lastAppliedPeriod === todayISO) return item;
 
-      // Determine first unapplied date, capped to 7 days max catch-up
       const nextAfterLast = item.lastAppliedPeriod
         ? addDaysISO(item.lastAppliedPeriod, 1)
         : startDate;
@@ -246,6 +249,7 @@ export default function App() {
   const [deletingIncome, setDeletingIncome] = useState<IncomeEntry | null>(null);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
+  const [giftedBadgeRecord, setGiftedBadgeRecord] = useState<EarnedBadgeRecord | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const startupSyncedRef = useRef(false);
@@ -258,8 +262,8 @@ export default function App() {
     }, 3600);
   }, []);
 
-  // One-time startup sanitation (removes any legacy demo items from earlier builds)
-  // + real streak expiry check + fixed auto-cut expense processing
+  // One-time startup sanitation (removes any legacy demo savings goal / demo entries / removed game badges)
+  // + real streak validation + fixed auto-cut expense processing
   useEffect(() => {
     if (startupSyncedRef.current) return;
     startupSyncedRef.current = true;
@@ -272,7 +276,7 @@ export default function App() {
     let cleanRecurring = recurring;
 
     try {
-      if (!localStorage.getItem('studentspend_clean_v3')) {
+      if (!localStorage.getItem('studentspend_clean_v4')) {
         cleanExpenses = expenses.filter((e) => !e.id.startsWith('sample-exp-'));
         cleanIncomes = incomes.filter((i) => !i.id.startsWith('sample-inc-'));
         cleanRecurring = recurring.filter(
@@ -286,37 +290,43 @@ export default function App() {
         if (cleanIncomes.length !== incomes.length) setIncomes(cleanIncomes);
         if (cleanSplits.length !== splits.length) setSplits(cleanSplits);
 
+        // Unconditionally clear legacy demo "New Laptop" savings goal from earlier versions
         if (
           savingsGoal &&
-          savingsGoal.id === 'goal-laptop' &&
-          savingsGoal.targetAmount === 40000 &&
-          savingsGoal.savedAmount === 14500
+          (savingsGoal.id === 'goal-laptop' ||
+            (savingsGoal.name === 'New Laptop' && savingsGoal.targetAmount === 40000))
         ) {
           setSavingsGoal(null);
         }
 
-        if (cleanExpenses.length === 0 && cleanIncomes.length === 0) {
-          setGamification(createEmptyGamification());
-        }
-
         localStorage.removeItem('studentspend_sample_active');
-        localStorage.setItem('studentspend_clean_v3', '1');
+        localStorage.setItem('studentspend_clean_v4', '1');
       }
     } catch {
       // Ignore storage error
     }
 
-    // Real streak check: reset streak to 0 if user missed yesterday and hasn't logged today
+    // Normalize gamification shape & validate real streak
     setGamification((prev) => {
+      const safeUnlocked = (prev.unlockedBadges ?? []).filter((id) => VALID_BADGE_IDS.has(id));
+      let nextStreak = prev.currentStreak ?? 0;
       if (
         prev.lastActiveDate &&
         prev.lastActiveDate !== todayISO &&
         prev.lastActiveDate !== yesterdayISO &&
-        prev.currentStreak > 0
+        nextStreak > 0
       ) {
-        return { ...prev, currentStreak: 0 };
+        nextStreak = 0;
       }
-      return prev;
+
+      return {
+        currentStreak: nextStreak,
+        longestStreak: prev.longestStreak ?? 0,
+        lastActiveDate: prev.lastActiveDate ?? null,
+        unlockedBadges: safeUnlocked,
+        badgeRecords: prev.badgeRecords ?? {},
+        monthlyTrophies: prev.monthlyTrophies ?? [],
+      };
     });
 
     // Process due Daily / Monthly / Yearly fixed expenses automatically
@@ -353,88 +363,99 @@ export default function App() {
     notify,
   ]);
 
+  const ownerName = profile?.name?.trim() || 'Student';
+
   const awardProgress = useCallback(
     (opts: {
-      xpGain?: number;
       touchStreak?: boolean;
-      extraBadges?: BadgeId[];
-      quizScore?: number;
-      arcadeScore?: number;
+      extraBadges?: { id: BadgeId; detail?: string }[];
     }) => {
       const todayISO = getTodayISO();
       const yesterdayISO = getYesterdayISO();
+      const currentMonthKey = getMonthKey();
 
       setGamification((prev) => {
-        let nextStreak = prev.currentStreak;
-        let nextLastDate = prev.lastActiveDate;
+        let nextStreak = prev.currentStreak ?? 0;
+        let nextLastDate = prev.lastActiveDate ?? null;
 
         if (opts.touchStreak) {
           if (prev.lastActiveDate === todayISO) {
-            nextStreak = Math.max(1, prev.currentStreak);
+            nextStreak = Math.max(1, nextStreak);
           } else if (prev.lastActiveDate === yesterdayISO) {
-            nextStreak = prev.currentStreak + 1;
+            nextStreak = nextStreak + 1;
           } else {
             nextStreak = 1;
           }
           nextLastDate = todayISO;
         }
 
-        const nextLongest = Math.max(prev.longestStreak, nextStreak);
-        const candidates = new Set<BadgeId>(prev.unlockedBadges);
+        const nextLongest = Math.max(prev.longestStreak ?? 0, nextStreak);
+        const candidates = new Set<BadgeId>(prev.unlockedBadges ?? []);
+        const nextRecords: Record<string, EarnedBadgeRecord> = {
+          ...(prev.badgeRecords ?? {}),
+        };
+        const now = Date.now();
 
-        if (opts.touchStreak) candidates.add('first_step');
-        if (nextStreak >= 3) candidates.add('streak_3');
-        if (nextStreak >= 7) candidates.add('streak_7');
+        const registerBadge = (id: BadgeId, detail: string) => {
+          candidates.add(id);
+          if (!nextRecords[id]) {
+            nextRecords[id] = {
+              id,
+              earnedAt: now,
+              earnedMonth: currentMonthKey,
+              earnedBy: ownerName,
+              detail,
+            };
+          }
+        };
+
+        if (opts.touchStreak) registerBadge('first_step', 'Logged first real transaction');
+        if (nextStreak >= 3) registerBadge('streak_3', '3-day real tracking streak');
+        if (nextStreak >= 7) registerBadge('streak_7', '7-day real tracking streak');
+
         if (opts.extraBadges) {
-          for (const b of opts.extraBadges) candidates.add(b);
+          for (const b of opts.extraBadges) {
+            const def = BADGE_DEFINITIONS.find((d) => d.id === b.id);
+            registerBadge(b.id, b.detail || def?.title || 'Achievement unlocked');
+          }
         }
 
-        let badgeBonusXp = 0;
         const newlyUnlocked: string[] = [];
         for (const id of candidates) {
-          if (!prev.unlockedBadges.includes(id)) {
+          if (!(prev.unlockedBadges ?? []).includes(id)) {
             const def = BADGE_DEFINITIONS.find((d) => d.id === id);
-            if (def) {
-              badgeBonusXp += def.xpReward;
-              newlyUnlocked.push(def.title);
-            }
+            if (def) newlyUnlocked.push(def.title);
           }
         }
 
         if (newlyUnlocked.length > 0) {
           setTimeout(() => {
-            notify(`Badge unlocked: ${newlyUnlocked.join(', ')}!`);
+            notify(`3D Badge unlocked: ${newlyUnlocked.join(', ')}!`);
           }, 150);
         }
 
         return {
           ...prev,
-          xp: prev.xp + (opts.xpGain ?? 0) + badgeBonusXp,
           currentStreak: nextStreak,
           longestStreak: nextLongest,
           lastActiveDate: nextLastDate,
           unlockedBadges: [...candidates],
-          quizHighScore:
-            opts.quizScore !== undefined
-              ? Math.max(prev.quizHighScore, opts.quizScore)
-              : prev.quizHighScore,
-          arcadeHighScore:
-            opts.arcadeScore !== undefined
-              ? Math.max(prev.arcadeHighScore, opts.arcadeScore)
-              : prev.arcadeHighScore,
+          badgeRecords: nextRecords,
         };
       });
     },
-    [notify, setGamification]
+    [notify, ownerName, setGamification]
   );
 
-  // Passive real achievement badges (only unlock on genuine user progress)
+  // Passive real achievement badges & automatic Monthly Goal 3D Badge Gifting
   useEffect(() => {
+    if (!profile) return;
+
     const currentMonthKey = getMonthKey();
     const monthExpenses = expenses.filter((e) => e.date.startsWith(currentMonthKey));
     const monthSpend = monthExpenses.reduce((s, e) => s + e.amount, 0);
 
-    const toUnlock: BadgeId[] = [];
+    const toUnlock: { id: BadgeId; detail?: string }[] = [];
     if (
       budget.monthlyLimit > 0 &&
       monthExpenses.length >= 3 &&
@@ -442,19 +463,107 @@ export default function App() {
       monthSpend <= budget.monthlyLimit * 0.75 &&
       !gamification.unlockedBadges.includes('budget_guardian')
     ) {
-      toUnlock.push('budget_guardian');
+      toUnlock.push({ id: 'budget_guardian', detail: `Under 75% in ${formatMonthLabel(currentMonthKey)}` });
     }
     if (
       savingsGoal &&
       savingsGoal.savedAmount > 0 &&
       !gamification.unlockedBadges.includes('goal_getter')
     ) {
-      toUnlock.push('goal_getter');
+      toUnlock.push({ id: 'goal_getter', detail: `Started saving for ${savingsGoal.name}` });
     }
+
     if (toUnlock.length > 0) {
       awardProgress({ extraBadges: toUnlock });
     }
-  }, [expenses, budget.monthlyLimit, savingsGoal, gamification.unlockedBadges, awardProgress]);
+
+    // 1. Gift Monthly Goal 3D Badge when Savings Goal hits 100%
+    if (
+      savingsGoal &&
+      savingsGoal.targetAmount > 0 &&
+      savingsGoal.savedAmount >= savingsGoal.targetAmount
+    ) {
+      const trophyDetail = `Completed goal: ${savingsGoal.name}`;
+      const alreadyGiftedThisMonth = (gamification.monthlyTrophies ?? []).some(
+        (t) => t.earnedMonth === currentMonthKey && t.detail === trophyDetail
+      );
+      if (!alreadyGiftedThisMonth) {
+        const record: EarnedBadgeRecord = {
+          id: 'monthly_goal',
+          earnedAt: Date.now(),
+          earnedMonth: currentMonthKey,
+          earnedBy: profile.name.trim(),
+          detail: trophyDetail,
+        };
+        setGamification((prev) => ({
+          ...prev,
+          unlockedBadges: prev.unlockedBadges.includes('monthly_goal')
+            ? prev.unlockedBadges
+            : [...prev.unlockedBadges, 'monthly_goal'],
+          badgeRecords: {
+            ...(prev.badgeRecords ?? {}),
+            monthly_goal: prev.badgeRecords?.monthly_goal ?? record,
+          },
+          monthlyTrophies: [record, ...(prev.monthlyTrophies ?? [])],
+        }));
+        setGiftedBadgeRecord(record);
+      }
+    }
+
+    // 2. Gift Monthly Goal 3D Badge for any completed past month (monthKey < currentMonthKey) within budget
+    if (budget.monthlyLimit > 0) {
+      const pastMonthTotals = new Map<string, number>();
+      for (const e of expenses) {
+        const mKey = e.date.slice(0, 7);
+        if (mKey && mKey < currentMonthKey) {
+          pastMonthTotals.set(mKey, (pastMonthTotals.get(mKey) ?? 0) + e.amount);
+        }
+      }
+
+      const newlyCompletedMonths: EarnedBadgeRecord[] = [];
+      for (const [mKey, total] of pastMonthTotals.entries()) {
+        if (total > 0 && total <= budget.monthlyLimit) {
+          const detail = `Stayed within ${formatMonthLabel(mKey)} budget`;
+          const exists = (gamification.monthlyTrophies ?? []).some(
+            (t) => t.earnedMonth === mKey && t.detail === detail
+          );
+          if (!exists) {
+            newlyCompletedMonths.push({
+              id: 'monthly_goal',
+              earnedAt: Date.now(),
+              earnedMonth: mKey,
+              earnedBy: profile.name.trim(),
+              detail,
+            });
+          }
+        }
+      }
+
+      if (newlyCompletedMonths.length > 0) {
+        setGamification((prev) => ({
+          ...prev,
+          unlockedBadges: prev.unlockedBadges.includes('monthly_goal')
+            ? prev.unlockedBadges
+            : [...prev.unlockedBadges, 'monthly_goal'],
+          badgeRecords: {
+            ...(prev.badgeRecords ?? {}),
+            monthly_goal: prev.badgeRecords?.monthly_goal ?? newlyCompletedMonths[0],
+          },
+          monthlyTrophies: [...newlyCompletedMonths, ...(prev.monthlyTrophies ?? [])],
+        }));
+        setGiftedBadgeRecord((curr) => curr ?? newlyCompletedMonths[0]);
+      }
+    }
+  }, [
+    profile,
+    expenses,
+    budget.monthlyLimit,
+    savingsGoal,
+    gamification.unlockedBadges,
+    gamification.monthlyTrophies,
+    awardProgress,
+    setGamification,
+  ]);
 
   // Real-time Alerts & Reminders (Monthly Red Line, Category Limits, Low/Empty Wallet)
   const alerts = useMemo<AppAlert[]>(() => {
@@ -723,8 +832,11 @@ export default function App() {
 
       setExpenses((prev) => [newExpense, ...prev]);
       setSplits((prev) => [newSplit, ...prev]);
-      awardProgress({ xpGain: 20, touchStreak: true, extraBadges: ['bill_splitter'] });
-      notify('Split logged & deducted from wallet! +20 XP');
+      awardProgress({
+        touchStreak: true,
+        extraBadges: [{ id: 'bill_splitter', detail: `Split "${title}"` }],
+      });
+      notify('Split logged & deducted from wallet!');
       checkThresholdAlertAfterExpense(share, data.categoryId, data.date);
     } else {
       const now = Date.now();
@@ -738,8 +850,8 @@ export default function App() {
         createdAt: now,
       };
       setExpenses((prev) => [newExpense, ...prev]);
-      awardProgress({ xpGain: 15, touchStreak: true });
-      notify('Expense saved & deducted from wallet! +15 XP');
+      awardProgress({ touchStreak: true });
+      notify('Expense saved & deducted from wallet!');
       checkThresholdAlertAfterExpense(data.amount, data.categoryId, data.date);
     }
 
@@ -782,8 +894,8 @@ export default function App() {
         createdAt: now,
       };
       setIncomes((prev) => [newIncome, ...prev]);
-      awardProgress({ xpGain: 10, touchStreak: true });
-      notify('Money added to your wallet! +10 XP');
+      awardProgress({ touchStreak: true });
+      notify('Money added to your wallet!');
     }
 
     setFormOpen(false);
@@ -864,7 +976,7 @@ export default function App() {
     setRecurring((prev) => [...prev, ...updatedItems]);
     if (createdExpenses.length > 0) {
       setExpenses((prev) => [...createdExpenses, ...prev]);
-      awardProgress({ xpGain: 10, touchStreak: true });
+      awardProgress({ touchStreak: true });
       notify(
         `Fixed expense saved & auto-deducted ${formatCurrency(
           createdExpenses[0].amount,
@@ -902,43 +1014,6 @@ export default function App() {
     notify('Fixed expense removed.', 'info');
   };
 
-  const handleSpinWheel = (challengeTitle: string, rewardXp: number) => {
-    const todayISO = getTodayISO();
-    setGamification((prev) => ({
-      ...prev,
-      spinsCount: prev.spinsCount + 1,
-      dailyChallenge:
-        prev.dailyChallenge?.date === todayISO
-          ? prev.dailyChallenge
-          : { date: todayISO, title: challengeTitle, rewardXp, completed: false },
-    }));
-    notify(`Mission spun: ${challengeTitle}`, 'info');
-  };
-
-  const handleCompleteDailyChallenge = () => {
-    const challenge = gamification.dailyChallenge;
-    if (!challenge || challenge.completed) return;
-    setGamification((prev) => ({
-      ...prev,
-      dailyChallenge: prev.dailyChallenge
-        ? { ...prev.dailyChallenge, completed: true }
-        : null,
-    }));
-    awardProgress({ xpGain: challenge.rewardXp, extraBadges: ['spin_champion'] });
-    notify(`Challenge completed! +${challenge.rewardXp} XP`);
-  };
-
-  const handleTriviaComplete = (score: number, earnedXp: number) => {
-    const extraBadges: BadgeId[] = score >= 4 ? ['quiz_whiz'] : [];
-    awardProgress({ xpGain: earnedXp, extraBadges, quizScore: score });
-    notify(`Quiz finished! +${earnedXp} XP`);
-  };
-
-  const handleArcadeComplete = (score: number, earnedXp: number) => {
-    awardProgress({ xpGain: earnedXp, arcadeScore: score });
-    notify(`Speed Sort finished! +${earnedXp} XP`);
-  };
-
   const pageMeta = PAGE_TITLES[activeTab];
   const avatarPreset =
     AVATAR_PRESETS.find((a) => a.id === profile.avatarId) ?? AVATAR_PRESETS[0];
@@ -951,6 +1026,9 @@ export default function App() {
       .join('') || 'ST';
 
   const hasDangerAlerts = alerts.some((a) => a.severity === 'danger');
+  const giftedBadgeDef = giftedBadgeRecord
+    ? BADGE_DEFINITIONS.find((b) => b.id === giftedBadgeRecord.id) ?? BADGE_DEFINITIONS[0]
+    : null;
 
   return (
     <div className="min-h-[100dvh] w-full max-w-full overflow-x-hidden touch-pan-y bg-[#F6F5FA] text-slate-900 flex">
@@ -979,7 +1057,7 @@ export default function App() {
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold text-slate-900 truncate">{profile.name}</p>
               <p className="text-[11px] text-slate-500 truncate">
-                {gamification.currentStreak}d streak · {gamification.xp} XP
+                {gamification.currentStreak}d streak · {gamification.unlockedBadges.length} badges
               </p>
             </div>
           </button>
@@ -1117,12 +1195,12 @@ export default function App() {
 
             <button
               type="button"
-              onClick={() => setActiveTab('games')}
+              onClick={() => setActiveTab('badges')}
               className="min-h-[40px] inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-purple-200 text-xs font-bold text-violet-700 shadow-sm hover:border-violet-400 transition-colors"
             >
               <Flame className="w-4 h-4 text-orange-500" />
               <span className="tabular-nums">
-                {gamification.currentStreak}d streak · {gamification.xp} XP
+                {gamification.currentStreak}d streak · {gamification.unlockedBadges.length} badges
               </span>
             </button>
           </div>
@@ -1179,6 +1257,7 @@ export default function App() {
               onAddRecurring={handleAddRecurring}
               onToggleRecurring={handleToggleRecurring}
               onDeleteRecurring={handleDeleteRecurring}
+              onViewBadges={() => setActiveTab('badges')}
             />
           )}
 
@@ -1191,13 +1270,15 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'games' && (
-            <GamesPage
+          {activeTab === 'badges' && (
+            <BadgesPage
+              userName={profile.name}
               gamification={gamification}
-              onSpinWheel={handleSpinWheel}
-              onCompleteDailyChallenge={handleCompleteDailyChallenge}
-              onTriviaComplete={handleTriviaComplete}
-              onArcadeComplete={handleArcadeComplete}
+              savingsGoal={savingsGoal}
+              budget={budget}
+              expenses={expenses}
+              currencyCode={currencyCode}
+              onNavigate={setActiveTab}
             />
           )}
 
@@ -1288,15 +1369,15 @@ export default function App() {
 
           <button
             type="button"
-            onClick={() => setActiveTab('games')}
+            onClick={() => setActiveTab('badges')}
             className={`flex flex-col items-center justify-center gap-0.5 min-h-[48px] transition-colors ${
-              activeTab === 'games'
+              activeTab === 'badges'
                 ? 'text-violet-700 font-bold'
                 : 'text-slate-400'
             }`}
           >
-            <Gamepad2 className="w-5 h-5" />
-            <span className="text-[10px] leading-tight whitespace-nowrap">Play</span>
+            <Award className="w-5 h-5" />
+            <span className="text-[10px] leading-tight whitespace-nowrap">Badges</span>
           </button>
         </div>
       </nav>
@@ -1402,6 +1483,15 @@ export default function App() {
         </div>
       )}
 
+      {/* Celebratory 3D Badge Gift Modal (triggered on monthly goal completion) */}
+      <BadgeGiftModal
+        record={giftedBadgeRecord}
+        badgeDef={giftedBadgeDef}
+        userName={profile.name}
+        onClose={() => setGiftedBadgeRecord(null)}
+        onViewAllBadges={() => setActiveTab('badges')}
+      />
+
       {/* Quick Add / Edit Expense & Inward Money Modal */}
       <ExpenseForm
         open={formOpen}
@@ -1457,7 +1547,7 @@ export default function App() {
       <ConfirmDialog
         open={resetConfirmOpen}
         title="Reset All Data?"
-        description="This will permanently erase your wallet money, expenses, budgets, savings goals, streaks, badges, custom categories, and split bills stored in this browser."
+        description="This will permanently erase your wallet money, expenses, budgets, savings goals, streaks, 3D badges, custom categories, and split bills stored in this browser."
         confirmLabel="Reset everything"
         destructive
         onConfirm={handleResetAllData}
