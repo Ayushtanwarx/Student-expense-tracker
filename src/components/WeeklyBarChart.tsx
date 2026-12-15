@@ -4,6 +4,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -17,8 +18,18 @@ interface WeeklyBarChartProps {
   currencyCode: CurrencyCode;
 }
 
+const BAR_COLORS = [
+  '#8B5CF6',
+  '#38BDF8',
+  '#22C55E',
+  '#FB923C',
+  '#EC4899',
+  '#6366F1',
+  '#7C3AED',
+];
+
 /**
- * Recharts BarChart displaying daily spending across the last 7 calendar days.
+ * Colorful 7-day daily spending bar chart.
  */
 export const WeeklyBarChart: React.FC<WeeklyBarChartProps> = ({
   expenses,
@@ -40,35 +51,35 @@ export const WeeklyBarChart: React.FC<WeeklyBarChartProps> = ({
   const weekSum = data.reduce((sum, d) => sum + d.total, 0);
 
   return (
-    <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 flex flex-col">
+    <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 flex flex-col">
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+          <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
             Last 7 Days
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             Daily spending trend
           </p>
         </div>
-        <span className="text-sm font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+        <span className="text-sm font-bold tabular-nums text-violet-700 dark:text-violet-300">
           {formatCurrency(weekSum, currencyCode)}
         </span>
       </div>
 
       {weekSum === 0 ? (
         <div className="flex-1 min-h-[240px] flex flex-col items-center justify-center text-center px-4">
-          <div className="w-11 h-11 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mb-3">
-            <BarChart3 className="w-5 h-5" />
+          <div className="w-12 h-12 rounded-2xl bg-sky-50 dark:bg-sky-950/60 text-sky-500 flex items-center justify-center mb-3">
+            <BarChart3 className="w-6 h-6" />
           </div>
-          <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
+          <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
             Quiet week so far
           </p>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Your last 7 days of expenses will appear here as a bar chart.
+            Your last 7 days of expenses will appear here as colorful bars.
           </p>
         </div>
       ) : (
-        <div className="h-56 w-full flex-1">
+        <div className="h-60 w-full flex-1">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
               <CartesianGrid
@@ -92,27 +103,26 @@ export const WeeklyBarChart: React.FC<WeeklyBarChartProps> = ({
                 }
               />
               <Tooltip
-                cursor={{ fill: 'rgba(13, 148, 136, 0.08)' }}
+                cursor={{ fill: 'rgba(139, 92, 246, 0.08)' }}
                 formatter={(value) => [
                   formatCurrency(Number(value ?? 0), currencyCode),
                   'Spent',
                 ]}
                 contentStyle={{
-                  borderRadius: '12px',
-                  border: '1px solid rgba(148, 163, 184, 0.25)',
-                  backgroundColor: 'rgba(15, 23, 42, 0.94)',
-                  color: '#f8fafc',
+                  borderRadius: '14px',
+                  border: 'none',
+                  backgroundColor: '#0F172A',
+                  color: '#F8FAFC',
                   fontSize: '12px',
                   padding: '8px 12px',
                 }}
-                itemStyle={{ color: '#f8fafc' }}
+                itemStyle={{ color: '#F8FAFC' }}
               />
-              <Bar
-                dataKey="total"
-                fill="#0D9488"
-                radius={[6, 6, 0, 0]}
-                maxBarSize={36}
-              />
+              <Bar dataKey="total" radius={[8, 8, 0, 0]} maxBarSize={36}>
+                {data.map((entry, idx) => (
+                  <Cell key={entry.date} fill={BAR_COLORS[idx % BAR_COLORS.length]} />
+                ))}
+              </Bar>
             </BarChart>
           </ResponsiveContainer>
         </div>

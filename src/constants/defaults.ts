@@ -1,10 +1,12 @@
 import {
+  BadgeDefinition,
   BudgetConfig,
   Category,
   CategoryIconKey,
   CurrencyCode,
   CurrencyConfig,
   Expense,
+  GamificationState,
   RecurringExpense,
   SavingsGoal,
   SplitExpense,
@@ -21,14 +23,14 @@ export const CURRENCIES: Record<CurrencyCode, CurrencyConfig> = {
 export const PAYMENT_METHODS = ['UPI', 'Cash', 'Card'] as const;
 
 export const DEFAULT_CATEGORIES: Category[] = [
-  { id: 'food', name: 'Food', icon: 'utensils', color: '#0D9488' },
-  { id: 'transport', name: 'Transport', icon: 'bus', color: '#4F46E5' },
-  { id: 'books', name: 'Books & Stationery', icon: 'book-open', color: '#0284C7' },
-  { id: 'rent', name: 'Rent', icon: 'home', color: '#D97706' },
-  { id: 'recharge', name: 'Recharge & Internet', icon: 'smartphone', color: '#7C3AED' },
-  { id: 'entertainment', name: 'Entertainment', icon: 'film', color: '#E11D48' },
-  { id: 'shopping', name: 'Shopping', icon: 'shopping-bag', color: '#EA580C' },
-  { id: 'health', name: 'Health', icon: 'heart-pulse', color: '#16A34A' },
+  { id: 'food', name: 'Food', icon: 'utensils', color: '#8B5CF6' },
+  { id: 'transport', name: 'Transport', icon: 'bus', color: '#38BDF8' },
+  { id: 'books', name: 'Books & Stationery', icon: 'book-open', color: '#22C55E' },
+  { id: 'rent', name: 'Rent', icon: 'home', color: '#FB923C' },
+  { id: 'recharge', name: 'Recharge & Internet', icon: 'smartphone', color: '#A855F7' },
+  { id: 'entertainment', name: 'Entertainment', icon: 'film', color: '#EC4899' },
+  { id: 'shopping', name: 'Shopping', icon: 'shopping-bag', color: '#F59E0B' },
+  { id: 'health', name: 'Health', icon: 'heart-pulse', color: '#10B981' },
   { id: 'other', name: 'Other', icon: 'package', color: '#64748B' },
 ];
 
@@ -48,16 +50,24 @@ export const CUSTOM_ICON_OPTIONS: { key: CategoryIconKey; label: string }[] = [
 ];
 
 export const CUSTOM_COLOR_SWATCHES = [
+  '#8B5CF6',
+  '#38BDF8',
+  '#22C55E',
+  '#FB923C',
+  '#EC4899',
   '#0D9488',
-  '#4F46E5',
-  '#0284C7',
-  '#16A34A',
-  '#D97706',
-  '#E11D48',
-  '#7C3AED',
-  '#EA580C',
-  '#0891B2',
+  '#6366F1',
+  '#F59E0B',
+  '#10B981',
   '#475569',
+];
+
+export const AVATAR_PRESETS = [
+  { id: 'violet', label: 'Violet', bg: 'from-violet-500 to-purple-600' },
+  { id: 'sky', label: 'Sky', bg: 'from-sky-400 to-blue-600' },
+  { id: 'emerald', label: 'Mint', bg: 'from-emerald-400 to-teal-600' },
+  { id: 'sunset', label: 'Sunset', bg: 'from-orange-400 to-rose-500' },
+  { id: 'berry', label: 'Berry', bg: 'from-fuchsia-500 to-pink-600' },
 ];
 
 export const DEFAULT_BUDGET: BudgetConfig = {
@@ -81,9 +91,186 @@ export const EMPTY_BUDGET: BudgetConfig = {
   categoryLimits: {},
 };
 
-/**
- * Formats a Date object as local YYYY-MM-DD without timezone drift.
- */
+export const BADGE_DEFINITIONS: BadgeDefinition[] = [
+  {
+    id: 'first_step',
+    title: 'First Step',
+    description: 'Log your very first expense',
+    color: '#8B5CF6',
+    xpReward: 30,
+  },
+  {
+    id: 'streak_3',
+    title: '3-Day Flame',
+    description: 'Maintain a 3-day logging streak',
+    color: '#FB923C',
+    xpReward: 75,
+  },
+  {
+    id: 'streak_7',
+    title: 'Week Warrior',
+    description: 'Reach a 7-day logging streak',
+    color: '#EC4899',
+    xpReward: 150,
+  },
+  {
+    id: 'budget_guardian',
+    title: 'Budget Guardian',
+    description: 'Keep monthly spend under 75% of budget',
+    color: '#22C55E',
+    xpReward: 80,
+  },
+  {
+    id: 'goal_getter',
+    title: 'Goal Getter',
+    description: 'Save money toward a Savings Goal',
+    color: '#38BDF8',
+    xpReward: 60,
+  },
+  {
+    id: 'bill_splitter',
+    title: 'Fair Splitter',
+    description: 'Split a bill with friends or roommates',
+    color: '#6366F1',
+    xpReward: 50,
+  },
+  {
+    id: 'quiz_whiz',
+    title: 'Quiz Whiz',
+    description: 'Score 4/5 or higher in Budget Trivia',
+    color: '#F59E0B',
+    xpReward: 90,
+  },
+  {
+    id: 'spin_champion',
+    title: 'Spin Champion',
+    description: 'Complete a Daily Spin Challenge',
+    color: '#10B981',
+    xpReward: 70,
+  },
+];
+
+export const SPIN_CHALLENGES = [
+  { title: 'Skip one cafe/snack purchase today', rewardXp: 50, color: '#8B5CF6' },
+  { title: 'Pack lunch or eat at mess instead of ordering', rewardXp: 60, color: '#38BDF8' },
+  { title: 'Review all 3 top spending categories', rewardXp: 35, color: '#22C55E' },
+  { title: 'Move ₹50 into your Savings Goal', rewardXp: 70, color: '#FB923C' },
+  { title: 'Log every cash & UPI payment today', rewardXp: 45, color: '#EC4899' },
+  { title: 'Instant Bonus XP Boost!', rewardXp: 40, color: '#6366F1' },
+];
+
+export interface TriviaQuestion {
+  question: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+}
+
+export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
+  {
+    question: 'In the 50/30/20 rule, what does the 20% stand for?',
+    options: ['Entertainment', 'Savings & Goals', 'Food & Dining', 'Subscriptions'],
+    correctIndex: 1,
+    explanation: '50% goes to needs, 30% to wants, and 20% to savings and future goals.',
+  },
+  {
+    question: 'Which habit saves a college student the most over a semester?',
+    options: [
+      'Ignoring small UPI snacks under ₹100',
+      'Tracking daily micro-spends & capping food delivery',
+      'Paying only by credit card',
+      'Never checking monthly statements',
+    ],
+    correctIndex: 1,
+    explanation: 'Small daily ₹80–₹150 UPI snacks quietly add up to ₹3,000+ per month!',
+  },
+  {
+    question: 'If your monthly food budget is ₹3,000, what is a safe daily average?',
+    options: ['₹50/day', '₹100/day', '₹250/day', '₹400/day'],
+    correctIndex: 1,
+    explanation: '₹3,000 divided across 30 days equals ₹100 per day.',
+  },
+  {
+    question: 'What is the best time to set aside money for a Savings Goal like a laptop?',
+    options: [
+      'Right when you receive your monthly allowance',
+      'Only if anything is left on the 31st',
+      'By borrowing from friends',
+      'After buying impulse sale items',
+    ],
+    correctIndex: 0,
+    explanation: 'Paying yourself first ensures your savings goal grows every single month.',
+  },
+  {
+    question: 'Before buying something on a flash sale, the 24-hour rule suggests:',
+    options: [
+      'Buying two in case it sells out',
+      'Waiting 24 hours to check if you truly need it',
+      'Asking for express 10-minute delivery',
+      'Deleting your budget app',
+    ],
+    correctIndex: 1,
+    explanation: 'Waiting 24 hours eliminates most impulse purchases and saves serious cash.',
+  },
+];
+
+export interface ImpulseItem {
+  name: string;
+  priceLabel: string;
+  kind: 'need' | 'want';
+}
+
+export const IMPULSE_ITEMS: ImpulseItem[] = [
+  { name: 'Semester Textbook', priceLabel: '₹450', kind: 'need' },
+  { name: 'Midnight Bubble Tea', priceLabel: '₹240', kind: 'want' },
+  { name: 'Monthly Metro Pass', priceLabel: '₹600', kind: 'need' },
+  { name: 'Flash Sale Gaming Skin', priceLabel: '₹499', kind: 'want' },
+  { name: 'Hostel Mess Fee', priceLabel: '₹2,800', kind: 'need' },
+  { name: 'Fancy Iced Frappe', priceLabel: '₹290', kind: 'want' },
+  { name: 'Lab Coat & Record Book', priceLabel: '₹320', kind: 'need' },
+  { name: 'Limited Edition Sneakers', priceLabel: '₹3,200', kind: 'want' },
+  { name: 'Mobile Data Recharge', priceLabel: '₹299', kind: 'need' },
+  { name: 'Late-Night Pizza Combo', priceLabel: '₹550', kind: 'want' },
+  { name: 'Pharmacy Fever Meds', priceLabel: '₹180', kind: 'need' },
+  { name: 'Concert VIP Upgrade', priceLabel: '₹1,500', kind: 'want' },
+];
+
+export function computeLevel(xp: number): {
+  level: number;
+  title: string;
+  currentLevelXp: number;
+  nextLevelXp: number;
+  progressPct: number;
+} {
+  const levels = [
+    { level: 1, title: 'Penny Rookie', minXp: 0 },
+    { level: 2, title: 'Smart Tracker', minXp: 120 },
+    { level: 3, title: 'Budget Ninja', minXp: 300 },
+    { level: 4, title: 'Savings Pro', minXp: 550 },
+    { level: 5, title: 'Campus CFO', minXp: 900 },
+  ];
+
+  let active = levels[0];
+  let next = levels[1];
+  for (let i = 0; i < levels.length; i++) {
+    if (xp >= levels[i].minXp) {
+      active = levels[i];
+      next = levels[i + 1] ?? { level: levels[i].level + 1, title: 'Legend', minXp: levels[i].minXp + 400 };
+    }
+  }
+
+  const span = Math.max(1, next.minXp - active.minXp);
+  const progressPct = Math.min(100, Math.round(((xp - active.minXp) / span) * 100));
+
+  return {
+    level: active.level,
+    title: active.title,
+    currentLevelXp: xp - active.minXp,
+    nextLevelXp: span,
+    progressPct,
+  };
+}
+
 function toLocalISODate(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -97,22 +284,45 @@ function daysAgo(n: number): string {
   return toLocalISODate(d);
 }
 
+export function createInitialGamification(): GamificationState {
+  return {
+    xp: 165,
+    currentStreak: 3,
+    longestStreak: 5,
+    lastActiveDate: daysAgo(0),
+    unlockedBadges: ['first_step', 'streak_3'],
+    dailyChallenge: null,
+    quizHighScore: 0,
+    arcadeHighScore: 0,
+    spinsCount: 0,
+  };
+}
+
+export function createEmptyGamification(): GamificationState {
+  return {
+    xp: 0,
+    currentStreak: 0,
+    longestStreak: 0,
+    lastActiveDate: null,
+    unlockedBadges: [],
+    dailyChallenge: null,
+    quizHighScore: 0,
+    arcadeHighScore: 0,
+    spinsCount: 0,
+  };
+}
+
 function sameMonthOrClamp(day: number, monthsBack = 0): string {
   const now = new Date();
   const target = new Date(now.getFullYear(), now.getMonth() - monthsBack, 1);
   const maxDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
   target.setDate(Math.min(day, maxDay));
-  // If in current month and target date is in the future, clamp to today
   if (monthsBack === 0 && target > now) {
     return toLocalISODate(now);
   }
   return toLocalISODate(target);
 }
 
-/**
- * Generates realistic student expenses anchored relative to today's date
- * so Dashboard, 7-day chart, and Month-over-Month Insights are immediately meaningful.
- */
 export function createSampleExpenses(): Expense[] {
   const now = Date.now();
   const list: Omit<Expense, 'id' | 'createdAt'>[] = [
@@ -131,7 +341,6 @@ export function createSampleExpenses(): Expense[] {
     { amount: 4500, categoryId: 'rent', date: sameMonthOrClamp(2, 0), note: 'Hostel / PG monthly rent share', paymentMethod: 'UPI' },
     { amount: 650, categoryId: 'food', date: sameMonthOrClamp(5, 0), note: 'Weekly tiffin & groceries', paymentMethod: 'UPI' },
     { amount: 480, categoryId: 'books', date: sameMonthOrClamp(7, 0), note: 'Used Engineering Mathematics textbook', paymentMethod: 'Cash' },
-    // Previous month entries for Month-over-Month Insights
     { amount: 4500, categoryId: 'rent', date: sameMonthOrClamp(2, 1), note: 'Hostel / PG monthly rent share', paymentMethod: 'UPI' },
     { amount: 1950, categoryId: 'food', date: sameMonthOrClamp(9, 1), note: 'Mess bill & campus cafes', paymentMethod: 'UPI' },
     { amount: 640, categoryId: 'transport', date: sameMonthOrClamp(12, 1), note: 'Monthly metro & bus commute', paymentMethod: 'Cash' },

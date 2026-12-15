@@ -192,7 +192,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
                   setAmountStr(e.target.value);
                   if (error) setError(null);
                 }}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 pl-10 pr-4 py-3 text-3xl font-bold tabular-nums text-slate-900 dark:text-slate-100 placeholder:text-slate-300 dark:placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+                className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 pl-10 pr-4 py-3 text-3xl font-bold tabular-nums text-slate-900 dark:text-slate-100 placeholder:text-slate-300 dark:placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent"
               />
             </div>
           </div>
@@ -210,9 +210,9 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
                     key={cat.id}
                     type="button"
                     onClick={() => setCategoryId(cat.id)}
-                    className={`min-h-[44px] flex items-center gap-2 px-2.5 py-2 rounded-xl border text-left transition-all ${
+                    className={`min-h-[44px] flex items-center gap-2 px-2.5 py-2 rounded-2xl border text-left transition-all ${
                       selected
-                        ? 'border-teal-600 bg-teal-50/80 dark:bg-teal-950/50 text-teal-900 dark:text-teal-100 ring-1 ring-teal-600'
+                        ? 'border-violet-600 bg-violet-50/80 dark:bg-violet-950/50 text-violet-900 dark:text-violet-100 ring-1 ring-violet-600'
                         : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60'
                     }`}
                   >
@@ -272,7 +272,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
                   setDate(e.target.value);
                   if (error) setError(null);
                 }}
-                className="w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-3 py-2 text-sm tabular-nums text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                className="w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-3 py-2 text-sm tabular-nums text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-500"
               />
             </div>
           </div>
@@ -292,7 +292,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
               placeholder="e.g., Canteen lunch, Auto fare, Lab book..."
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              className="w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-teal-500"
+              className="w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-violet-500"
             />
           </div>
 
@@ -302,17 +302,17 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
               <button
                 type="button"
                 onClick={() => setSplitEnabled((v) => !v)}
-                className="inline-flex items-center gap-2 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline min-h-[36px]"
+                className="inline-flex items-center gap-2 text-xs font-medium text-violet-600 dark:text-violet-400 hover:underline min-h-[36px]"
               >
                 <Users className="w-4 h-4" />
                 {splitEnabled ? 'Cancel bill split' : 'Split this bill equally with friends'}
               </button>
 
               {splitEnabled && (
-                <div className="mt-2 p-3 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-900/60 space-y-2">
+                <div className="mt-2 p-3 rounded-xl bg-violet-50/70 dark:bg-violet-950/30 border border-violet-200/70 dark:border-violet-900/60 space-y-2">
                   <label
                     htmlFor="split-friends"
-                    className="block text-xs font-medium text-indigo-900 dark:text-indigo-200"
+                    className="block text-xs font-medium text-violet-900 dark:text-violet-200"
                   >
                     Friend names (comma-separated)
                   </label>
@@ -322,9 +322,9 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
                     placeholder="e.g., Rohan, Meera"
                     value={friendNamesInput}
                     onChange={(e) => setFriendNamesInput(e.target.value)}
-                    className="w-full min-h-[40px] rounded-lg border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full min-h-[40px] rounded-lg border border-violet-200 dark:border-violet-800 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-500"
                   />
-                  <p className="text-xs text-indigo-700 dark:text-indigo-300">
+                  <p className="text-xs text-violet-700 dark:text-violet-300">
                     Your share will be logged as an expense, and friends&apos; shares will be tracked under Split Bills.
                   </p>
                 </div>
@@ -343,13 +343,13 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 min-h-[48px] rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+              className="flex-1 min-h-[48px] rounded-2xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="flex-[2] min-h-[48px] rounded-xl bg-teal-600 hover:bg-teal-700 active:scale-[0.99] text-sm font-semibold text-white flex items-center justify-center gap-2 shadow-sm transition-all"
+              className="flex-[2] min-h-[48px] rounded-2xl bg-gradient-to-r from-[#7C3AED] to-[#8B5CF6] hover:opacity-95 active:scale-[0.99] text-sm font-bold text-white flex items-center justify-center gap-2 shadow-md shadow-violet-500/20 transition-all"
             >
               <Check className="w-4 h-4" />
               {initialExpense ? 'Update Expense' : 'Save Expense'}

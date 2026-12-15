@@ -138,7 +138,7 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search notes or categories..."
                   aria-label="Search transactions by note"
-                  className="w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 pl-10 pr-3 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  className="w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 pl-10 pr-3 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-500"
                 />
               </div>
 
@@ -148,7 +148,7 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
                   value={categoryFilter}
                   onChange={(e) => setCategoryFilter(e.target.value)}
                   aria-label="Filter by category"
-                  className="w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  className="w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-500"
                 >
                   <option value="all">All categories</option>
                   {categories.map((cat) => (
@@ -167,7 +167,7 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
                   onChange={(e) => setFromDate(e.target.value)}
                   aria-label="From date"
                   title="From date"
-                  className="w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 px-3 py-2 text-sm tabular-nums text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  className="w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 px-3 py-2 text-sm tabular-nums text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-500"
                 />
               </div>
 
@@ -179,7 +179,7 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
                   onChange={(e) => setToDate(e.target.value)}
                   aria-label="To date"
                   title="To date"
-                  className="w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 px-3 py-2 text-sm tabular-nums text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  className="w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 px-3 py-2 text-sm tabular-nums text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-500"
                 />
               </div>
             </div>
@@ -218,7 +218,7 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
                 <button
                   type="button"
                   onClick={resetFilters}
-                  className="min-h-[36px] inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700 dark:text-teal-400 hover:underline px-2"
+                  className="min-h-[36px] inline-flex items-center gap-1.5 text-xs font-semibold text-violet-700 dark:text-violet-400 hover:underline px-2"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   Clear filters
@@ -228,7 +228,7 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
           </div>
 
           {/* Grouped Transactions List */}
-          <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-5">
+          <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5">
             <ExpenseList
               expenses={filteredExpenses}
               categories={categories}
@@ -253,19 +253,19 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
       ) : (
         /* Split-Expense Tracker for Friends / Roommates */
         <div className="space-y-4">
-          <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 flex flex-wrap items-center justify-between gap-4">
+          <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 flex flex-wrap items-center justify-between gap-4">
             <div>
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 Pending owed to you by friends
               </p>
-              <p className="mt-1 text-2xl font-bold tabular-nums text-indigo-600 dark:text-indigo-400">
+              <p className="mt-1 text-2xl font-bold tabular-nums text-violet-600 dark:text-violet-400">
                 {formatCurrency(pendingOwedTotal, currencyCode)}
               </p>
             </div>
             <button
               type="button"
               onClick={onQuickAdd}
-              className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors"
+              className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-bold transition-colors"
             >
               <Users className="w-4 h-4" />
               Split a new bill

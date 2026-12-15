@@ -18,7 +18,7 @@ export default defineConfig(() => {
           name: 'StudentSpend',
           short_name: 'StudentSpend',
           description: 'Daily expense tracker and budget planner for college and school students.',
-          theme_color: '#0D9488',
+          theme_color: '#7C3AED',
           background_color: '#F8FAFC',
           display: 'standalone',
           start_url: '/',

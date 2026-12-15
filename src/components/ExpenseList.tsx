@@ -17,8 +17,7 @@ interface ExpenseListProps {
 }
 
 /**
- * Reusable transaction list component.
- * Supports compact flat mode (Dashboard Last 5) and date-grouped mode (Transactions page).
+ * Reusable transaction list component styled after Screen 1's clean transaction rows.
  */
 export const ExpenseList: React.FC<ExpenseListProps> = ({
   expenses,
@@ -28,7 +27,7 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
   onEdit,
   onDelete,
   emptyTitle = 'No expenses recorded yet',
-  emptyMessage = 'Tap the + button whenever you buy coffee, pay for transport, or split a meal.',
+  emptyMessage = 'Tap the purple + button whenever you buy coffee, pay for transport, or split a meal.',
   onQuickAdd,
 }) => {
   const categoryMap = new Map(categories.map((c) => [c.id, c]));
@@ -42,10 +41,10 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
   if (expenses.length === 0) {
     return (
       <div className="py-10 px-4 text-center">
-        <div className="mx-auto w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 flex items-center justify-center mb-3">
+        <div className="mx-auto w-12 h-12 rounded-2xl bg-violet-50 dark:bg-violet-950/50 text-violet-500 flex items-center justify-center mb-3">
           <Receipt className="w-6 h-6" />
         </div>
-        <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+        <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
           {emptyTitle}
         </h3>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
@@ -55,7 +54,7 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
           <button
             type="button"
             onClick={onQuickAdd}
-            className="mt-4 min-h-[44px] px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-medium transition-colors"
+            className="mt-4 min-h-[44px] px-5 py-2 rounded-2xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-bold transition-colors"
           >
             Add your first expense
           </button>
@@ -71,21 +70,21 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
     return (
       <div
         key={expense.id}
-        className="group flex items-center justify-between gap-3 py-3 px-1 sm:px-2 border-b last:border-b-0 border-slate-100 dark:border-slate-800/80 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 rounded-lg transition-colors"
+        className="group flex items-center justify-between gap-3 py-3 px-2 rounded-2xl hover:bg-[#F8F7FC] dark:hover:bg-slate-800/40 transition-colors"
       >
         <div className="flex items-center gap-3 min-w-0">
           <div
-            className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-white"
+            className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 text-white shadow-sm"
             style={{ backgroundColor: category.color }}
           >
-            <CategoryIcon icon={category.icon} className="w-4 h-4" />
+            <CategoryIcon icon={category.icon} className="w-5 h-5" />
           </div>
 
           <div className="min-w-0">
-            <p className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
+            <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
               {title}
             </p>
-            <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 truncate">
+            <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
               <span>{category.name}</span>
               <span aria-hidden="true">·</span>
               <span>{expense.paymentMethod}</span>
@@ -100,8 +99,8 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
         </div>
 
         <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-          <span className="text-sm sm:text-base font-semibold tabular-nums text-slate-900 dark:text-slate-100">
-            {formatCurrency(expense.amount, currencyCode)}
+          <span className="text-sm sm:text-base font-bold tabular-nums text-rose-600 dark:text-rose-400">
+            -{formatCurrency(expense.amount, currencyCode)}
           </span>
 
           {(onEdit || onDelete) && (
@@ -111,7 +110,7 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
                   type="button"
                   onClick={() => onEdit(expense)}
                   aria-label={`Edit ${title}`}
-                  className="min-h-[40px] min-w-[40px] rounded-lg flex items-center justify-center text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition-colors"
+                  className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-slate-400 hover:text-violet-600 dark:hover:text-violet-400 hover:bg-violet-50 dark:hover:bg-violet-950/40 transition-colors"
                 >
                   <Pencil className="w-4 h-4" />
                 </button>
@@ -121,7 +120,7 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
                   type="button"
                   onClick={() => onDelete(expense)}
                   aria-label={`Delete ${title}`}
-                  className="min-h-[40px] min-w-[40px] rounded-lg flex items-center justify-center text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
+                  className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -134,10 +133,9 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
   };
 
   if (!grouped) {
-    return <div>{expenses.map(renderRow)}</div>;
+    return <div className="divide-y divide-slate-100 dark:divide-slate-800/80">{expenses.map(renderRow)}</div>;
   }
 
-  // Group expenses by YYYY-MM-DD date descending
   const groups = new Map<string, Expense[]>();
   for (const exp of expenses) {
     const bucket = groups.get(exp.date);
@@ -155,15 +153,17 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
 
         return (
           <section key={dateKey} aria-label={formatDateHeading(dateKey)}>
-            <div className="flex items-center justify-between pb-2 mb-1 border-b border-slate-200 dark:border-slate-800">
-              <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+            <div className="flex items-center justify-between pb-2 mb-1 border-b border-slate-100 dark:border-slate-800">
+              <h3 className="text-xs font-bold text-slate-500 dark:text-slate-400">
                 {formatDateHeading(dateKey)}
               </h3>
-              <span className="text-xs font-semibold tabular-nums text-slate-600 dark:text-slate-300">
-                {formatCurrency(dayTotal, currencyCode)}
+              <span className="text-xs font-bold tabular-nums text-slate-700 dark:text-slate-200">
+                Total {formatCurrency(dayTotal, currencyCode)}
               </span>
             </div>
-            <div>{items.map(renderRow)}</div>
+            <div className="divide-y divide-slate-100 dark:divide-slate-800/70">
+              {items.map(renderRow)}
+            </div>
           </section>
         );
       })}

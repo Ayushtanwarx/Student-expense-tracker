@@ -28,11 +28,11 @@ interface InsightsPageProps {
 }
 
 /**
- * Insights screen:
+ * Insights & Report screen:
  * - Month-over-month spending comparison
- * - Top 3 spending categories
+ * - Top 3 spending categories with colorful progress bars & % vs last month
  * - Average daily spend & month-end projection
- * - Data-driven tips generated from real transaction history
+ * - Data-driven tips
  */
 export const InsightsPage: React.FC<InsightsPageProps> = ({
   expenses,
@@ -56,9 +56,9 @@ export const InsightsPage: React.FC<InsightsPageProps> = ({
     <div className="space-y-6">
       {/* Top 3 Metric Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5">
+        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5">
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            Month-over-Month ({currentMonthLabel})
+            This Month ({currentMonthLabel})
           </p>
           <p className="mt-2 text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-100">
             {formatCurrency(insights.currentMonthTotal, currencyCode)}
@@ -66,37 +66,37 @@ export const InsightsPage: React.FC<InsightsPageProps> = ({
           <div className="mt-2 flex items-center gap-1.5 text-xs">
             {insights.monthChangePercent === null ? (
               <span className="text-slate-500 dark:text-slate-400">
-                No transactions logged in {prevMonthLabel}
+                No entries in {prevMonthLabel}
               </span>
             ) : (
               <>
                 {isUp ? (
                   <TrendingUp className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
                 ) : (
-                  <TrendingDown className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
+                  <TrendingDown className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 )}
                 <span
-                  className={`font-semibold tabular-nums ${
+                  className={`font-bold tabular-nums ${
                     isUp
                       ? 'text-rose-600 dark:text-rose-400'
-                      : 'text-teal-600 dark:text-teal-400'
+                      : 'text-emerald-600 dark:text-emerald-400'
                   }`}
                 >
                   {isUp ? `+${insights.monthChangePercent}%` : `${insights.monthChangePercent}%`}
                 </span>
                 <span className="text-slate-500 dark:text-slate-400 tabular-nums">
-                  vs {formatCurrency(insights.previousMonthTotal, currencyCode)} last month
+                  vs last month
                 </span>
               </>
             )}
           </div>
         </div>
 
-        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5">
+        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5">
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
             Average Daily Spend
           </p>
-          <p className="mt-2 text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-100">
+          <p className="mt-2 text-2xl font-bold tabular-nums text-violet-700 dark:text-violet-300">
             {formatCurrency(insights.averageDailySpend, currencyCode)}
           </p>
           <p className="mt-2 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
@@ -104,7 +104,7 @@ export const InsightsPage: React.FC<InsightsPageProps> = ({
           </p>
         </div>
 
-        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5">
+        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5">
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
             Previous Month Total
           </p>
@@ -117,15 +117,14 @@ export const InsightsPage: React.FC<InsightsPageProps> = ({
         </div>
       </div>
 
-      {/* Top 3 Categories & Tips */}
+      {/* Top 3 Categories & Smart Tips */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        {/* Top 3 Categories */}
-        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5">
-          <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-1">
+        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5">
+          <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 mb-1">
             Top 3 Spending Categories
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
-            Highest expenses this month
+            Your highest categories this month
           </p>
 
           {insights.topCategories.length === 0 ? (
@@ -133,65 +132,88 @@ export const InsightsPage: React.FC<InsightsPageProps> = ({
               Log some expenses this month to reveal your top spending categories.
             </p>
           ) : (
-            <div className="space-y-4">
-              {insights.topCategories.map((item, idx) => (
-                <div key={item.category.id} className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="text-xs font-mono font-semibold text-slate-400 w-4">
-                        0{idx + 1}
-                      </span>
-                      <span
-                        className="w-8 h-8 rounded-lg flex items-center justify-center text-white shrink-0"
-                        style={{ backgroundColor: item.category.color }}
-                      >
-                        <CategoryIcon icon={item.category.icon} className="w-4 h-4" />
-                      </span>
-                      <span className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
-                        {item.category.name}
-                      </span>
+            <div className="space-y-3">
+              {insights.topCategories.map((item) => {
+                const comp = insights.categoryComparison.find(
+                  (c) => c.category.id === item.category.id
+                );
+                const delta = comp?.changePercent ?? null;
+                return (
+                  <div
+                    key={item.category.id}
+                    className="rounded-2xl bg-[#F8F9FC] dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 p-4 space-y-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span
+                          className="w-9 h-9 rounded-xl flex items-center justify-center text-white shrink-0"
+                          style={{ backgroundColor: item.category.color }}
+                        >
+                          <CategoryIcon icon={item.category.icon} className="w-4 h-4" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                            {item.category.name}
+                          </p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                            {item.share}% of total
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="text-right tabular-nums shrink-0">
+                        <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                          {formatCurrency(item.amount, currencyCode)}
+                        </p>
+                        {delta !== null && (
+                          <p
+                            className={`text-xs font-semibold ${
+                              delta > 0
+                                ? 'text-rose-600 dark:text-rose-400'
+                                : 'text-emerald-600 dark:text-emerald-400'
+                            }`}
+                          >
+                            {delta > 0 ? `+${delta}%` : `${delta}%`} vs last month
+                          </p>
+                        )}
+                      </div>
                     </div>
-                    <div className="text-right tabular-nums shrink-0">
-                      <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                        {formatCurrency(item.amount, currencyCode)}
-                      </span>
-                      <span className="ml-2 text-xs text-slate-500 dark:text-slate-400">
-                        {item.share}%
-                      </span>
+
+                    <div className="h-2 w-full rounded-full bg-slate-200/70 dark:bg-slate-700 overflow-hidden">
+                      <div
+                        className="h-full rounded-full"
+                        style={{
+                          width: `${item.share}%`,
+                          backgroundColor: item.category.color,
+                        }}
+                      />
                     </div>
                   </div>
-                  <div className="h-2 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                    <div
-                      className="h-full rounded-full"
-                      style={{
-                        width: `${item.share}%`,
-                        backgroundColor: item.category.color,
-                      }}
-                    />
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
 
         {/* Smart Data-Driven Tips */}
-        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5">
+        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5">
           <div className="flex items-center gap-2 mb-1">
-            <Lightbulb className="w-4 h-4 text-amber-500" />
-            <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-              Spending Insights & Tips
+            <div className="w-8 h-8 rounded-xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+              <Lightbulb className="w-4 h-4" />
+            </div>
+            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+              Smart Student Insights
             </h3>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
             Generated automatically from your spending history
           </p>
 
-          <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+          <ul className="space-y-2.5">
             {insights.tips.map((tip, index) => (
               <li
                 key={index}
-                className="py-3 first:pt-1 last:pb-1 text-sm leading-relaxed text-slate-700 dark:text-slate-300"
+                className="rounded-2xl bg-[#F8F9FC] dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 p-3.5 text-sm leading-relaxed text-slate-700 dark:text-slate-300"
               >
                 {tip}
               </li>
@@ -201,13 +223,13 @@ export const InsightsPage: React.FC<InsightsPageProps> = ({
       </div>
 
       {/* Month-over-Month Category Bar Chart */}
-      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5">
+      <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5">
         <div className="mb-4">
-          <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-            Category Comparison: This Month vs Last Month
+          <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+            This Month vs Last Month
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Side-by-side breakdown across your active categories
+            Category comparison across months
           </p>
         </div>
 
@@ -244,16 +266,16 @@ export const InsightsPage: React.FC<InsightsPageProps> = ({
                     formatCurrency(Number(value ?? 0), currencyCode)
                   }
                   contentStyle={{
-                    borderRadius: '12px',
-                    border: '1px solid rgba(148, 163, 184, 0.25)',
-                    backgroundColor: 'rgba(15, 23, 42, 0.94)',
-                    color: '#f8fafc',
+                    borderRadius: '14px',
+                    border: 'none',
+                    backgroundColor: '#0F172A',
+                    color: '#F8FAFC',
                     fontSize: '12px',
                   }}
                 />
                 <Legend wrapperStyle={{ fontSize: '12px' }} />
-                <Bar dataKey="This Month" fill="#0D9488" radius={[5, 5, 0, 0]} maxBarSize={28} />
-                <Bar dataKey="Last Month" fill="#6366F1" radius={[5, 5, 0, 0]} maxBarSize={28} />
+                <Bar dataKey="This Month" fill="#8B5CF6" radius={[6, 6, 0, 0]} maxBarSize={28} />
+                <Bar dataKey="Last Month" fill="#38BDF8" radius={[6, 6, 0, 0]} maxBarSize={28} />
               </BarChart>
             </ResponsiveContainer>
           </div>

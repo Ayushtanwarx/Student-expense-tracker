@@ -14,7 +14,13 @@ export interface CurrencyConfig {
   locale: string;
 }
 
-export type AppTab = 'dashboard' | 'transactions' | 'budget' | 'insights' | 'settings';
+export type AppTab =
+  | 'dashboard'
+  | 'transactions'
+  | 'budget'
+  | 'insights'
+  | 'games'
+  | 'settings';
 
 export type CategoryIconKey =
   | 'utensils'
@@ -34,6 +40,16 @@ export type CategoryIconKey =
   | 'gift'
   | 'graduation-cap'
   | 'shirt';
+
+export interface UserProfile {
+  name: string;
+  mobile: string;
+  institution: string;
+  courseOrGrade: string;
+  email?: string;
+  avatarId: string;
+  createdAt: number;
+}
 
 export interface Category {
   id: string;
@@ -92,6 +108,43 @@ export interface SplitExpense {
   categoryId: string;
   participants: SplitParticipant[];
   createdAt: number;
+}
+
+export type BadgeId =
+  | 'first_step'
+  | 'streak_3'
+  | 'streak_7'
+  | 'budget_guardian'
+  | 'goal_getter'
+  | 'bill_splitter'
+  | 'quiz_whiz'
+  | 'spin_champion';
+
+export interface BadgeDefinition {
+  id: BadgeId;
+  title: string;
+  description: string;
+  color: string;
+  xpReward: number;
+}
+
+export interface DailyChallenge {
+  date: string; // YYYY-MM-DD
+  title: string;
+  rewardXp: number;
+  completed: boolean;
+}
+
+export interface GamificationState {
+  xp: number;
+  currentStreak: number;
+  longestStreak: number;
+  lastActiveDate: string | null; // YYYY-MM-DD
+  unlockedBadges: BadgeId[];
+  dailyChallenge: DailyChallenge | null;
+  quizHighScore: number;
+  arcadeHighScore: number;
+  spinsCount: number;
 }
 
 export interface ToastMessage {

@@ -11,10 +11,10 @@ interface BudgetCardProps {
 }
 
 /**
- * Displays monthly budget progress bar with semantic color & status labels:
- * - Teal/Emerald below 75% (On track)
- * - Amber/Yellow at 75% to 99% (Approaching limit)
- * - Crimson/Red at 100%+ (Budget exceeded)
+ * Displays monthly budget progress bar with semantic threshold colors:
+ * - Violet/Green below 75% (On track)
+ * - Amber/Yellow at 75% to 99% (Nearing limit)
+ * - Rose/Red at 100%+ (Over budget)
  */
 export const BudgetCard: React.FC<BudgetCardProps> = ({
   spent,
@@ -30,8 +30,8 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
   const isExceeded = safeLimit > 0 && rawPct >= 100;
   const isWarning = safeLimit > 0 && rawPct >= 75 && rawPct < 100;
 
-  let barColorClass = 'bg-teal-600 dark:bg-teal-500';
-  let statusTextClass = 'text-teal-700 dark:text-teal-400';
+  let barColorClass = 'bg-gradient-to-r from-[#7C3AED] to-[#A855F7]';
+  let statusTextClass = 'text-violet-700 dark:text-violet-400';
   let statusLabel = 'On track';
   let StatusIcon = CheckCircle2;
 
@@ -50,10 +50,10 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
   const remaining = safeLimit - spent;
 
   return (
-    <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5">
+    <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div>
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+          <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
             Monthly Budget Progress
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
@@ -65,7 +65,7 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
 
         <div className="flex items-center gap-3">
           {safeLimit > 0 && (
-            <div className={`flex items-center gap-1.5 text-xs font-semibold ${statusTextClass}`}>
+            <div className={`flex items-center gap-1.5 text-xs font-bold ${statusTextClass}`}>
               <StatusIcon className="w-4 h-4 shrink-0" />
               <span>
                 {statusLabel} ({roundedPct}%)
@@ -76,7 +76,7 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
             <button
               type="button"
               onClick={onEditBudget}
-              className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline min-h-[32px] px-1"
+              className="text-xs font-bold text-violet-600 dark:text-violet-400 hover:underline min-h-[32px] px-1"
             >
               Adjust
             </button>
@@ -87,7 +87,7 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
       {safeLimit > 0 && (
         <>
           <div
-            className="h-3 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"
+            className="h-3.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"
             role="progressbar"
             aria-valuenow={Math.min(100, roundedPct)}
             aria-valuemin={0}
@@ -103,8 +103,8 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
           <div className="mt-2.5 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 tabular-nums">
             <span>
               {remaining >= 0
-                ? `${formatCurrency(remaining, currencyCode)} remaining this month`
-                : `${formatCurrency(Math.abs(remaining), currencyCode)} over monthly limit`}
+                ? `${formatCurrency(remaining, currencyCode)} remaining`
+                : `${formatCurrency(Math.abs(remaining), currencyCode)} over limit`}
             </span>
             <span>Target: {formatCurrency(safeLimit, currencyCode)}</span>
           </div>

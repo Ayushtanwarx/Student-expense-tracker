@@ -15,7 +15,7 @@ export const PWAInstallButton: React.FC<{ variant?: 'compact' | 'card' }> = ({
   if (isInstalled) {
     if (variant === 'card') {
       return (
-        <p className="text-xs font-medium text-teal-700 dark:text-teal-400">
+        <p className="text-xs font-medium text-violet-700 dark:text-violet-400">
           StudentSpend is installed on this device.
         </p>
       );
@@ -28,7 +28,7 @@ export const PWAInstallButton: React.FC<{ variant?: 'compact' | 'card' }> = ({
       <button
         type="button"
         onClick={install}
-        className="min-h-[42px] inline-flex items-center gap-2 rounded-xl bg-teal-600 hover:bg-teal-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors whitespace-nowrap"
+        className="min-h-[42px] inline-flex items-center gap-2 rounded-2xl bg-violet-600 hover:bg-violet-700 px-4 py-2 text-sm font-bold text-white shadow-sm transition-colors whitespace-nowrap"
       >
         <Download className="w-4 h-4" />
         Install App
