@@ -1,0 +1,6 @@
+{
+  "name": "StudentSpend",
+  "description": "A fast, offline-ready daily expense tracker and monthly budget planner designed for college and school students.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
