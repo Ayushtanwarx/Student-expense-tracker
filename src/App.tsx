@@ -24,6 +24,7 @@ import { Dashboard } from './components/Dashboard';
 import { ExpenseForm } from './components/ExpenseForm';
 import { InsightsPage } from './components/InsightsPage';
 import { OnboardingForm } from './components/OnboardingForm';
+import { Preloader } from './components/Preloader';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
 import { SettingsPage } from './components/SettingsPage';
 import { TransactionsPage } from './components/TransactionsPage';
@@ -250,6 +251,8 @@ export default function App() {
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [giftedBadgeRecord, setGiftedBadgeRecord] = useState<EarnedBadgeRecord | null>(null);
+  const [preloaderDone, setPreloaderDone] = useState(false);
+  const handlePreloaderDone = useCallback(() => setPreloaderDone(true), []);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const startupSyncedRef = useRef(false);
@@ -697,12 +700,15 @@ export default function App() {
 
   if (!profile) {
     return (
-      <OnboardingForm
-        initialBudget={budget.monthlyLimit}
-        currencyCode={currencyCode}
-        onChangeCurrency={setCurrencyCode}
-        onSaveProfile={handleCompleteOnboarding}
-      />
+      <>
+        {!preloaderDone && <Preloader onDone={handlePreloaderDone} />}
+        <OnboardingForm
+          initialBudget={budget.monthlyLimit}
+          currencyCode={currencyCode}
+          onChangeCurrency={setCurrencyCode}
+          onSaveProfile={handleCompleteOnboarding}
+        />
+      </>
     );
   }
 
@@ -1032,6 +1038,7 @@ export default function App() {
 
   return (
     <div className="min-h-[100dvh] w-full max-w-full overflow-x-hidden touch-pan-y bg-[#F6F5FA] text-slate-900 flex">
+      {!preloaderDone && <Preloader onDone={handlePreloaderDone} />}
       {/* Desktop Sidebar */}
       <aside className="hidden md:flex md:flex-col md:w-64 md:fixed md:inset-y-0 border-r border-slate-200/80 bg-white z-30">
         <div className="px-5 h-16 flex items-center gap-2.5 border-b border-slate-100">
