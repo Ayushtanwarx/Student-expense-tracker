@@ -51,30 +51,30 @@ export const WeeklyBarChart: React.FC<WeeklyBarChartProps> = ({
   const weekSum = data.reduce((sum, d) => sum + d.total, 0);
 
   return (
-    <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 flex flex-col">
+    <div className="rounded-3xl liquid-glass p-5 flex flex-col">
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+          <h3 className="text-base font-bold text-slate-900">
             Last 7 Days
           </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-slate-600">
             Daily spending trend
           </p>
         </div>
-        <span className="text-sm font-bold tabular-nums text-violet-700 dark:text-violet-300">
+        <span className="text-sm font-bold tabular-nums text-violet-700">
           {formatCurrency(weekSum, currencyCode)}
         </span>
       </div>
 
       {weekSum === 0 ? (
         <div className="flex-1 min-h-[240px] flex flex-col items-center justify-center text-center px-4">
-          <div className="w-12 h-12 rounded-2xl bg-sky-50 dark:bg-sky-950/60 text-sky-500 flex items-center justify-center mb-3">
+          <div className="w-12 h-12 rounded-2xl bg-sky-500/15 border border-sky-200/70 text-sky-600 flex items-center justify-center mb-3">
             <BarChart3 className="w-6 h-6" />
           </div>
-          <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+          <p className="text-sm font-semibold text-slate-800">
             Quiet week so far
           </p>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+          <p className="text-xs text-slate-600 mt-1">
             Your last 7 days of expenses will appear here as colorful bars.
           </p>
         </div>

@@ -12,12 +12,12 @@ import {
   Plus,
   Settings,
   TrendingUp,
-  Wallet,
   X,
 } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BadgeGiftModal } from './components/Badge3DCard';
 import { BadgesPage } from './components/BadgesPage';
+import { BrandLogo } from './components/BrandLogo';
 import { BudgetPage } from './components/BudgetPage';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { Dashboard } from './components/Dashboard';
@@ -1037,14 +1037,12 @@ export default function App() {
     : null;
 
   return (
-    <div className="min-h-[100dvh] w-full max-w-full overflow-x-hidden touch-pan-y bg-[#F6F5FA] text-slate-900 flex">
+    <div className="min-h-[100dvh] w-full max-w-full overflow-x-hidden touch-pan-y liquid-bg-mesh text-slate-900 flex">
       {!preloaderDone && <Preloader onDone={handlePreloaderDone} />}
-      {/* Desktop Sidebar */}
-      <aside className="hidden md:flex md:flex-col md:w-64 md:fixed md:inset-y-0 border-r border-slate-200/80 bg-white z-30">
-        <div className="px-5 h-16 flex items-center gap-2.5 border-b border-slate-100">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#7C3AED] to-[#A855F7] text-white flex items-center justify-center shrink-0 shadow-sm">
-            <Wallet className="w-5 h-5" />
-          </div>
+      {/* Desktop iOS Liquid Glass Sidebar */}
+      <aside className="hidden md:flex md:flex-col md:w-64 md:fixed md:inset-y-3 md:left-3 md:rounded-[28px] liquid-glass-strong z-30 overflow-hidden">
+        <div className="px-5 h-16 flex items-center gap-2.5 border-b border-white/60">
+          <BrandLogo size={26} withTile />
           <span className="text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap">
             StudentSpend
           </span>
@@ -1054,16 +1052,16 @@ export default function App() {
           <button
             type="button"
             onClick={() => setActiveTab('settings')}
-            className="w-full rounded-2xl bg-[#F8F7FC] border border-purple-100 p-3 flex items-center gap-3 text-left hover:border-violet-300 transition-colors"
+            className="w-full rounded-2xl liquid-glass-subtle p-3 flex items-center gap-3 text-left hover:bg-white/75 transition-colors"
           >
             <div
-              className={`w-10 h-10 rounded-full bg-gradient-to-br ${avatarPreset.bg} text-white font-bold text-xs flex items-center justify-center shrink-0`}
+              className={`w-10 h-10 rounded-full bg-gradient-to-br ${avatarPreset.bg} text-white font-bold text-xs flex items-center justify-center shrink-0 border border-white/70 shadow-sm`}
             >
               {initials}
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold text-slate-900 truncate">{profile.name}</p>
-              <p className="text-[11px] text-slate-500 truncate">
+              <p className="text-[11px] text-slate-600 truncate">
                 {gamification.currentStreak}d streak · {gamification.unlockedBadges.length} badges
               </p>
             </div>
@@ -1074,7 +1072,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => handleOpenQuickAdd('expense')}
-            className="min-h-[44px] rounded-2xl bg-gradient-to-r from-[#7C3AED] to-[#8B5CF6] hover:opacity-95 text-white text-xs font-bold flex items-center justify-center gap-1 shadow-sm transition-all"
+            className="min-h-[44px] rounded-2xl bg-gradient-to-r from-[#7C3AED] to-[#8B5CF6] hover:brightness-105 text-white text-xs font-bold flex items-center justify-center gap-1 shadow-[0_6px_16px_-4px_rgba(124,58,237,0.45),inset_0_1px_1px_rgba(255,255,255,0.4)] border border-white/30 transition-all"
           >
             <Plus className="w-4 h-4" />
             Expense
@@ -1082,7 +1080,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => handleOpenQuickAdd('income')}
-            className="min-h-[44px] rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1 shadow-sm transition-all"
+            className="min-h-[44px] rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:brightness-105 text-white text-xs font-bold flex items-center justify-center gap-1 shadow-[0_6px_16px_-4px_rgba(16,185,129,0.45),inset_0_1px_1px_rgba(255,255,255,0.4)] border border-white/30 transition-all"
           >
             <Plus className="w-4 h-4" />
             Money
@@ -1098,10 +1096,10 @@ export default function App() {
                 key={item.id}
                 type="button"
                 onClick={() => setActiveTab(item.id)}
-                className={`w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-sm font-semibold transition-colors whitespace-nowrap ${
+                className={`w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-sm font-semibold transition-all whitespace-nowrap ${
                   active
-                    ? 'bg-violet-50 text-violet-700'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                    ? 'bg-white/85 text-violet-700 shadow-[0_4px_14px_-4px_rgba(124,58,237,0.18),inset_0_1px_1px_rgba(255,255,255,0.95)] border border-white'
+                    : 'text-slate-600 hover:bg-white/50 hover:text-slate-900'
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" />
@@ -1111,66 +1109,66 @@ export default function App() {
           })}
         </nav>
 
-        <div className="p-4 border-t border-slate-100">
+        <div className="p-4 border-t border-white/60">
           <PWAInstallButton />
         </div>
       </aside>
 
       {/* Main Content Wrapper */}
-      <div className="flex-1 md:pl-64 flex flex-col min-h-[100dvh] w-full max-w-full overflow-x-hidden">
-        {/* Mobile Fixed/Sticky Top App Bar */}
-        <header className="sticky top-0 z-20 md:hidden h-13 px-4 bg-white/95 backdrop-blur-md border-b border-slate-200/80 flex items-center justify-between">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-[#7C3AED] to-[#A855F7] text-white flex items-center justify-center shrink-0">
-              <Wallet className="w-4 h-4" />
+      <div className="flex-1 md:pl-[17rem] flex flex-col min-h-[100dvh] w-full max-w-full overflow-x-hidden">
+        {/* Mobile Fixed/Sticky iOS Liquid Glass Top App Bar */}
+        <header className="sticky top-0 z-20 md:hidden px-3 pt-2">
+          <div className="h-13 px-3.5 rounded-2xl liquid-glass flex items-center justify-between">
+            <div className="flex items-center gap-2 min-w-0">
+              <BrandLogo size={24} withTile className="!rounded-xl !p-1 !w-8 !h-8" />
+              <span className="text-base font-bold tracking-tight text-slate-900 truncate">
+                {activeTab === 'dashboard' ? 'StudentSpend' : pageMeta.title}
+              </span>
             </div>
-            <span className="text-base font-bold tracking-tight truncate">
-              {activeTab === 'dashboard' ? 'StudentSpend' : pageMeta.title}
-            </span>
-          </div>
 
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => setAlertsOpen(true)}
-              aria-label="Notifications and budget alerts"
-              className="relative min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100"
-            >
-              <Bell className="w-5 h-5" />
-              {alerts.length > 0 && (
-                <span
-                  className={`absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 rounded-full text-[10px] font-bold text-white flex items-center justify-center ${
-                    hasDangerAlerts ? 'bg-rose-600' : 'bg-amber-500'
-                  }`}
-                >
-                  {alerts.length}
-                </span>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('insights')}
-              aria-label="Report and insights"
-              className={`min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center ${
-                activeTab === 'insights'
-                  ? 'bg-violet-50 text-violet-600'
-                  : 'text-slate-600'
-              }`}
-            >
-              <BarChart3 className="w-5 h-5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('settings')}
-              aria-label="Settings and profile"
-              className={`min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center ${
-                activeTab === 'settings'
-                  ? 'bg-violet-50 text-violet-600'
-                  : 'text-slate-600'
-              }`}
-            >
-              <Settings className="w-5 h-5" />
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setAlertsOpen(true)}
+                aria-label="Notifications and budget alerts"
+                className="relative min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-slate-700 hover:bg-white/60 transition-colors"
+              >
+                <Bell className="w-5 h-5" />
+                {alerts.length > 0 && (
+                  <span
+                    className={`absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 rounded-full text-[10px] font-bold text-white flex items-center justify-center shadow-sm ${
+                      hasDangerAlerts ? 'bg-rose-600' : 'bg-amber-500'
+                    }`}
+                  >
+                    {alerts.length}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('insights')}
+                aria-label="Report and insights"
+                className={`min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center transition-colors ${
+                  activeTab === 'insights'
+                    ? 'bg-white/85 text-violet-700 shadow-sm'
+                    : 'text-slate-700 hover:bg-white/60'
+                }`}
+              >
+                <BarChart3 className="w-5 h-5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('settings')}
+                aria-label="Settings and profile"
+                className={`min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center transition-colors ${
+                  activeTab === 'settings'
+                    ? 'bg-white/85 text-violet-700 shadow-sm'
+                    : 'text-slate-700 hover:bg-white/60'
+                }`}
+              >
+                <Settings className="w-5 h-5" />
+              </button>
+            </div>
           </div>
         </header>
 
@@ -1180,7 +1178,7 @@ export default function App() {
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">
               {pageMeta.title}
             </h1>
-            <p className="text-sm text-slate-500 mt-0.5">{pageMeta.subtitle}</p>
+            <p className="text-sm text-slate-600 mt-0.5">{pageMeta.subtitle}</p>
           </div>
 
           <div className="flex items-center gap-2.5">
@@ -1188,12 +1186,12 @@ export default function App() {
               type="button"
               onClick={() => setAlertsOpen(true)}
               aria-label="Notifications and budget alerts"
-              className={`relative min-h-[40px] min-w-[40px] px-3 rounded-full border text-xs font-bold inline-flex items-center gap-1.5 transition-colors ${
+              className={`relative min-h-[40px] min-w-[40px] px-3.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 transition-all ${
                 alerts.length > 0
                   ? hasDangerAlerts
-                    ? 'bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-100'
-                    : 'bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-100'
-                  : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                    ? 'bg-rose-500/15 backdrop-blur-xl border border-rose-300/80 text-rose-800 hover:bg-rose-500/25'
+                    : 'bg-amber-500/15 backdrop-blur-xl border border-amber-300/80 text-amber-900 hover:bg-amber-500/25'
+                  : 'liquid-glass-pill text-slate-700 hover:bg-white/75'
               }`}
             >
               <Bell className="w-4 h-4" />
@@ -1203,7 +1201,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setActiveTab('badges')}
-              className="min-h-[40px] inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-purple-200 text-xs font-bold text-violet-700 shadow-sm hover:border-violet-400 transition-colors"
+              className="min-h-[40px] inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full liquid-glass-pill text-xs font-bold text-violet-700 hover:bg-white/75 transition-all"
             >
               <Flame className="w-4 h-4 text-orange-500" />
               <span className="tabular-nums">
@@ -1312,24 +1310,24 @@ export default function App() {
         type="button"
         onClick={() => handleOpenQuickAdd('expense')}
         aria-label="Add expense or money"
-        className="hidden md:flex fixed z-30 right-8 bottom-8 w-14 h-14 rounded-full bg-gradient-to-br from-[#7C3AED] to-[#A855F7] hover:scale-105 active:scale-95 text-white shadow-xl shadow-violet-600/35 items-center justify-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2"
+        className="hidden md:flex fixed z-30 right-8 bottom-8 w-14 h-14 rounded-full bg-gradient-to-br from-[#7C3AED] to-[#A855F7] hover:scale-105 active:scale-95 text-white shadow-[0_14px_30px_-4px_rgba(124,58,237,0.45),inset_0_1.5px_1px_rgba(255,255,255,0.5)] border border-white/40 items-center justify-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2"
       >
         <Plus className="w-6 h-6" />
       </button>
 
-      {/* Fixed Rock-Solid Mobile Bottom Navigation Footer with Centered Purple "+" */}
+      {/* Fixed Floating iOS Liquid Glass Mobile Bottom Dock */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed bottom-0 inset-x-0 z-40 md:hidden bg-white border-t border-slate-200/90 shadow-[0_-6px_24px_rgba(15,23,42,0.06)] pb-safe transform-gpu select-none touch-manipulation"
+        className="fixed bottom-2.5 inset-x-3 z-40 md:hidden rounded-[28px] liquid-glass-dock pb-safe transform-gpu select-none touch-manipulation"
       >
-        <div className="grid grid-cols-5 items-center h-16 px-1">
+        <div className="grid grid-cols-5 items-center h-16 px-1.5">
           <button
             type="button"
             onClick={() => setActiveTab('dashboard')}
-            className={`flex flex-col items-center justify-center gap-0.5 min-h-[48px] transition-colors ${
+            className={`flex flex-col items-center justify-center gap-0.5 min-h-[48px] rounded-2xl transition-all ${
               activeTab === 'dashboard'
-                ? 'text-violet-700 font-bold'
-                : 'text-slate-400'
+                ? 'bg-white/70 text-violet-700 font-bold shadow-[inset_0_1px_1px_rgba(255,255,255,0.9)]'
+                : 'text-slate-500'
             }`}
           >
             <LayoutDashboard className="w-5 h-5" />
@@ -1339,23 +1337,23 @@ export default function App() {
           <button
             type="button"
             onClick={() => setActiveTab('transactions')}
-            className={`flex flex-col items-center justify-center gap-0.5 min-h-[48px] transition-colors ${
+            className={`flex flex-col items-center justify-center gap-0.5 min-h-[48px] rounded-2xl transition-all ${
               activeTab === 'transactions'
-                ? 'text-violet-700 font-bold'
-                : 'text-slate-400'
+                ? 'bg-white/70 text-violet-700 font-bold shadow-[inset_0_1px_1px_rgba(255,255,255,0.9)]'
+                : 'text-slate-500'
             }`}
           >
             <ArrowLeftRight className="w-5 h-5" />
             <span className="text-[10px] leading-tight whitespace-nowrap">History</span>
           </button>
 
-          {/* Center Fixed Purple "+" Button */}
+          {/* Center Floating Liquid Glass "+" Button */}
           <div className="flex items-center justify-center">
             <button
               type="button"
               onClick={() => handleOpenQuickAdd('expense')}
               aria-label="Add expense or money"
-              className="-mt-6 w-14 h-14 rounded-full bg-gradient-to-br from-[#7C3AED] to-[#A855F7] active:scale-95 text-white shadow-lg shadow-violet-500/40 border-4 border-white flex items-center justify-center transition-transform"
+              className="-mt-6 w-14 h-14 rounded-full bg-gradient-to-br from-[#6D28D9] via-[#8B5CF6] to-[#A855F7] active:scale-95 text-white shadow-[0_12px_26px_-4px_rgba(124,58,237,0.5),inset_0_1.5px_1.5px_rgba(255,255,255,0.65)] border-2 border-white/80 flex items-center justify-center transition-transform"
             >
               <Plus className="w-6 h-6" />
             </button>
@@ -1364,10 +1362,10 @@ export default function App() {
           <button
             type="button"
             onClick={() => setActiveTab('budget')}
-            className={`flex flex-col items-center justify-center gap-0.5 min-h-[48px] transition-colors ${
+            className={`flex flex-col items-center justify-center gap-0.5 min-h-[48px] rounded-2xl transition-all ${
               activeTab === 'budget'
-                ? 'text-violet-700 font-bold'
-                : 'text-slate-400'
+                ? 'bg-white/70 text-violet-700 font-bold shadow-[inset_0_1px_1px_rgba(255,255,255,0.9)]'
+                : 'text-slate-500'
             }`}
           >
             <PiggyBank className="w-5 h-5" />
@@ -1377,10 +1375,10 @@ export default function App() {
           <button
             type="button"
             onClick={() => setActiveTab('badges')}
-            className={`flex flex-col items-center justify-center gap-0.5 min-h-[48px] transition-colors ${
+            className={`flex flex-col items-center justify-center gap-0.5 min-h-[48px] rounded-2xl transition-all ${
               activeTab === 'badges'
-                ? 'text-violet-700 font-bold'
-                : 'text-slate-400'
+                ? 'bg-white/70 text-violet-700 font-bold shadow-[inset_0_1px_1px_rgba(255,255,255,0.9)]'
+                : 'text-slate-500'
             }`}
           >
             <Award className="w-5 h-5" />
@@ -1392,7 +1390,7 @@ export default function App() {
       {/* Budget & Wallet Alerts Modal */}
       {alertsOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/50 backdrop-blur-sm sm:p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/35 backdrop-blur-md sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="alerts-modal-title"
@@ -1400,8 +1398,8 @@ export default function App() {
             if (e.target === e.currentTarget) setAlertsOpen(false);
           }}
         >
-          <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-white border-t sm:border border-slate-200 shadow-2xl max-h-[85dvh] flex flex-col overflow-hidden">
-            <div className="flex items-center justify-between px-5 pt-5 pb-3 border-b border-slate-100">
+          <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl liquid-glass-modal max-h-[85dvh] flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between px-5 pt-5 pb-3 border-b border-white/60">
               <div className="flex items-center gap-2">
                 <Bell className="w-5 h-5 text-violet-600" />
                 <h2 id="alerts-modal-title" className="text-base font-bold text-slate-900">
@@ -1412,7 +1410,7 @@ export default function App() {
                 type="button"
                 onClick={() => setAlertsOpen(false)}
                 aria-label="Close alerts"
-                className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-slate-400 hover:bg-slate-100"
+                className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-slate-500 hover:bg-white/60"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1564,17 +1562,17 @@ export default function App() {
       {/* Toast Notifications */}
       <div
         aria-live="polite"
-        className="fixed top-16 md:top-6 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-[calc(100vw-2rem)]"
+        className="fixed top-18 md:top-6 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-[calc(100vw-2rem)]"
       >
         {toasts.map((toast) => (
           <div
             key={toast.id}
-            className={`px-4 py-2.5 rounded-2xl text-xs font-bold shadow-lg border transition-all ${
+            className={`px-4 py-2.5 rounded-2xl text-xs font-bold backdrop-blur-xl shadow-lg border transition-all ${
               toast.type === 'error'
-                ? 'bg-rose-600 text-white border-rose-500'
+                ? 'bg-rose-600/90 text-white border-rose-300/60'
                 : toast.type === 'info'
-                ? 'bg-slate-900 text-white border-slate-700'
-                : 'bg-violet-600 text-white border-violet-500'
+                ? 'bg-slate-900/85 text-white border-white/25'
+                : 'bg-violet-600/90 text-white border-white/40'
             }`}
           >
             {toast.text}

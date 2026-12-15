@@ -159,12 +159,12 @@ export const Badge3DCard: React.FC<Badge3DCardProps> = ({
             : undefined
         }
       >
-        {/* FRONT FACE: 3D Metallic Medallion */}
+        {/* FRONT FACE: 3D Metallic Medallion on Liquid Glass */}
         <div
-          className={`badge-3d-face absolute inset-0 rounded-3xl p-4 flex flex-col items-center justify-between text-center border transition-shadow ${
+          className={`badge-3d-face absolute inset-0 rounded-3xl p-4 flex flex-col items-center justify-between text-center transition-shadow ${
             unlocked
-              ? `bg-white border-slate-200/90 shadow-xl ${style.glow}`
-              : 'bg-slate-50 border-slate-200/80 shadow-sm'
+              ? `liquid-glass shadow-xl ${style.glow}`
+              : 'liquid-glass-subtle'
           }`}
         >
           {/* Top quiet action cue */}
@@ -302,7 +302,7 @@ export const BadgeGiftModal: React.FC<BadgeGiftModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/35 backdrop-blur-md p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="badge-gift-title"
@@ -310,12 +310,12 @@ export const BadgeGiftModal: React.FC<BadgeGiftModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-sm rounded-3xl bg-white border border-amber-200 shadow-2xl p-6 text-center space-y-5 relative">
+      <div className="w-full max-w-sm rounded-3xl liquid-glass-modal border-amber-200/80 p-6 text-center space-y-5 relative">
         <button
           type="button"
           onClick={onClose}
           aria-label="Close badge celebration"
-          className="absolute top-4 right-4 min-h-[38px] min-w-[38px] rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+          className="absolute top-4 right-4 min-h-[38px] min-w-[38px] rounded-xl flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-white/60"
         >
           <X className="w-5 h-5" />
         </button>
@@ -325,7 +325,7 @@ export const BadgeGiftModal: React.FC<BadgeGiftModalProps> = ({
           <h2 id="badge-gift-title" className="text-xl font-bold text-slate-900">
             3D Badge Gifted!
           </h2>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-600">
             Tap the 3D badge below to flip it and see your engraved name on the back.
           </p>
         </div>
@@ -342,7 +342,7 @@ export const BadgeGiftModal: React.FC<BadgeGiftModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] rounded-2xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            className="min-h-[44px] rounded-2xl liquid-glass-pill text-xs font-semibold text-slate-700 hover:bg-white/80"
           >
             Continue
           </button>
@@ -352,7 +352,7 @@ export const BadgeGiftModal: React.FC<BadgeGiftModalProps> = ({
               onClose();
               onViewAllBadges();
             }}
-            className="min-h-[44px] rounded-2xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold"
+            className="min-h-[44px] rounded-2xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold shadow-sm"
           >
             View 3D Trophy Case
           </button>

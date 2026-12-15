@@ -261,10 +261,10 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
       {limitAlerts.length > 0 && (
         <div
           role="status"
-          className={`rounded-2xl border px-4 py-3 flex items-start gap-3 text-sm ${
+          className={`rounded-2xl backdrop-blur-xl border px-4 py-3 flex items-start gap-3 text-sm shadow-sm ${
             hasRedAlert
-              ? 'bg-rose-50 border-rose-300 text-rose-900'
-              : 'bg-amber-50 border-amber-300 text-amber-900'
+              ? 'bg-rose-500/12 border-rose-300/80 text-rose-900'
+              : 'bg-amber-500/12 border-amber-300/80 text-amber-900'
           }`}
         >
           {hasRedAlert ? (
@@ -289,7 +289,7 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
       )}
 
       {/* Savings Goal Card */}
-      <div className="rounded-3xl bg-white border border-slate-200/80 p-5 sm:p-6 shadow-sm">
+      <div className="rounded-3xl liquid-glass p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div className="flex items-center gap-2.5">
             <div className="w-10 h-10 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center">
@@ -313,7 +313,7 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
                   setGoalSaved(String(savingsGoal.savedAmount));
                   setShowGoalEditor(true);
                 }}
-                className="min-h-[36px] px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="min-h-[36px] px-3 py-1.5 rounded-xl liquid-glass-pill text-xs font-semibold text-slate-700 hover:bg-white/80 transition-colors"
               >
                 Edit goal
               </button>
@@ -364,7 +364,7 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
               </span>
             </div>
 
-            <div className="h-3.5 w-full rounded-full bg-slate-100 overflow-hidden">
+            <div className="h-3.5 w-full rounded-full bg-white/65 border border-white/80 overflow-hidden shadow-inner">
               <div
                 className={`h-full rounded-full transition-all duration-300 ${
                   goalPct >= 100
@@ -411,7 +411,7 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
                   key={amt}
                   type="button"
                   onClick={() => handleQuickAddSavings(amt)}
-                  className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-violet-50 text-violet-700 text-xs font-bold hover:bg-violet-100 transition-colors tabular-nums"
+                  className="min-h-[38px] px-3.5 py-1.5 rounded-xl liquid-glass-pill bg-violet-50/75 text-violet-700 text-xs font-bold hover:bg-white/85 transition-colors tabular-nums"
                 >
                   +{formatCurrency(amt, currencyCode)}
                 </button>
@@ -430,11 +430,11 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
                 placeholder="e.g., Semester Fees, Tablet"
                 value={goalName}
                 onChange={(e) => setGoalName(e.target.value)}
-                className="w-full min-h-[44px] rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400"
+                className="w-full min-h-[44px] rounded-2xl liquid-glass-input px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-500 mb-1">
+              <label className="block text-xs font-medium text-slate-600 mb-1">
                 Target ({symbol})
               </label>
               <input
@@ -445,11 +445,11 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
                 placeholder="Enter target amount"
                 value={goalTarget}
                 onChange={(e) => setGoalTarget(e.target.value)}
-                className="w-full min-h-[44px] rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm tabular-nums text-slate-900 placeholder:text-slate-400"
+                className="w-full min-h-[44px] rounded-2xl liquid-glass-input px-3 py-2 text-sm tabular-nums text-slate-900 placeholder:text-slate-400"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-500 mb-1">
+              <label className="block text-xs font-medium text-slate-600 mb-1">
                 Saved So Far ({symbol})
               </label>
               <input
@@ -459,27 +459,27 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
                 placeholder="0"
                 value={goalSaved}
                 onChange={(e) => setGoalSaved(e.target.value)}
-                className="w-full min-h-[44px] rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm tabular-nums text-slate-900 placeholder:text-slate-400"
+                className="w-full min-h-[44px] rounded-2xl liquid-glass-input px-3 py-2 text-sm tabular-nums text-slate-900 placeholder:text-slate-400"
               />
             </div>
             <div className="sm:col-span-3 flex items-center justify-end gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => setShowGoalEditor(false)}
-                className="min-h-[40px] px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700"
+                className="min-h-[40px] px-4 py-2 rounded-xl liquid-glass-pill text-xs font-semibold text-slate-700"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="min-h-[42px] px-5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold"
+                className="min-h-[42px] px-5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold shadow-sm"
               >
                 Save Goal
               </button>
             </div>
           </form>
         ) : (
-          <p className="text-sm text-slate-500 py-4 text-center">
+          <p className="text-sm text-slate-600 py-4 text-center">
             No savings goal set yet. Create your own goal to track progress and earn a 3D badge when completed.
           </p>
         )}
@@ -497,7 +497,7 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
 
         <form
           onSubmit={handleSaveMonthlyBudget}
-          className="rounded-3xl bg-white border border-slate-200/80 p-5 flex flex-col justify-between shadow-sm"
+          className="rounded-3xl liquid-glass p-5 flex flex-col justify-between"
         >
           <div>
             <label
@@ -506,11 +506,11 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
             >
               Monthly Budget Cap
             </label>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-600 mt-0.5">
               Sets your 100% red limit line &amp; 75% warning
             </p>
             <div className="relative mt-3">
-              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-violet-600">
+              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-violet-600 z-10">
                 {symbol}
               </span>
               <input
@@ -522,14 +522,14 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
                 placeholder="e.g., 20000"
                 value={monthlyInput}
                 onChange={(e) => setMonthlyInput(e.target.value)}
-                className="w-full min-h-[44px] rounded-2xl border border-slate-200 bg-slate-50 pl-8 pr-3 py-2 text-base font-bold tabular-nums text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                className="w-full min-h-[44px] rounded-2xl liquid-glass-input pl-8 pr-3 py-2 text-base font-bold tabular-nums text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500"
               />
             </div>
           </div>
 
           <button
             type="submit"
-            className="mt-4 w-full min-h-[44px] rounded-2xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors"
+            className="mt-4 w-full min-h-[44px] rounded-2xl bg-gradient-to-r from-[#7C3AED] to-[#8B5CF6] hover:brightness-105 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-[0_8px_20px_-6px_rgba(124,58,237,0.4),inset_0_1px_1px_rgba(255,255,255,0.4)] transition-all"
           >
             {budgetSavedFeedback ? (
               <>
@@ -544,10 +544,10 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
       </div>
 
       {/* Category Budgets with Red Limit Lines & Circular Progress Rings */}
-      <div className="rounded-3xl bg-white border border-slate-200/80 p-5 sm:p-6 shadow-sm">
+      <div className="rounded-3xl liquid-glass p-5 sm:p-6">
         <div className="mb-4">
           <h3 className="text-base font-bold text-slate-900">Category Limits</h3>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-600">
             Optional monthly spending caps with red limit alerts per category
           </p>
         </div>
@@ -564,12 +564,12 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
             return (
               <div
                 key={cat.id}
-                className={`rounded-2xl border p-4 flex items-center justify-between gap-3 transition-colors ${
+                className={`rounded-2xl p-4 flex items-center justify-between gap-3 transition-colors ${
                   isOver
-                    ? 'bg-rose-50/40 border-rose-300'
+                    ? 'liquid-glass-subtle border-rose-300/90 bg-rose-500/8'
                     : isNear
-                    ? 'bg-amber-50/30 border-amber-300'
-                    : 'bg-[#F8F9FC] border-slate-100'
+                    ? 'liquid-glass-subtle border-amber-300/90 bg-amber-500/8'
+                    : 'liquid-glass-subtle'
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -619,12 +619,12 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
                           }))
                         }
                         onBlur={() => handleCategoryLimitSave(cat.id)}
-                        className="w-24 min-h-[34px] rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold tabular-nums text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                        className="w-24 min-h-[34px] rounded-xl liquid-glass-input px-2.5 py-1 text-xs font-semibold tabular-nums text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500"
                       />
                       <button
                         type="button"
                         onClick={() => handleCategoryLimitSave(cat.id)}
-                        className="min-h-[34px] px-2.5 py-1 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                        className="min-h-[34px] px-2.5 py-1 rounded-xl liquid-glass-pill text-xs font-semibold text-slate-700 hover:bg-white/80"
                       >
                         Set
                       </button>
@@ -640,17 +640,17 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
       </div>
 
       {/* Fixed Auto-Cut Expenses (Daily / Monthly / Yearly) */}
-      <div className="rounded-3xl bg-white border border-slate-200/80 p-5 sm:p-6 shadow-sm">
+      <div className="rounded-3xl liquid-glass p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-200/70 text-sky-600 flex items-center justify-center">
               <CalendarClock className="w-5 h-5" />
             </div>
             <div>
               <h3 className="text-base font-bold text-slate-900">
                 Fixed Auto-Cut Expenses
               </h3>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-600">
                 Set daily, monthly, or yearly expenses to deduct automatically from your wallet
               </p>
             </div>
@@ -659,7 +659,7 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
           <button
             type="button"
             onClick={() => setShowRecForm((v) => !v)}
-            className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-xs font-bold text-white transition-colors"
+            className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-xs font-bold text-white shadow-sm transition-colors"
           >
             <Plus className="w-4 h-4" />
             {showRecForm ? 'Close' : 'Fix an expense'}
@@ -669,11 +669,11 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
         {showRecForm && (
           <form
             onSubmit={handleAddRecurring}
-            className="mb-5 p-4 rounded-2xl bg-[#F8F9FC] border border-slate-200 space-y-3"
+            className="mb-5 p-4 rounded-2xl liquid-glass-subtle space-y-3"
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div>
-                <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                   Expense Name *
                 </label>
                 <input
@@ -682,12 +682,12 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
                   placeholder="e.g., Mess Fee, Bus Pass, Tuition"
                   value={recTitle}
                   onChange={(e) => setRecTitle(e.target.value)}
-                  className="w-full min-h-[42px] rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900"
+                  className="w-full min-h-[42px] rounded-xl liquid-glass-input px-3 text-sm text-slate-900"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                   Amount ({symbol}) *
                 </label>
                 <input
@@ -698,18 +698,18 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
                   placeholder="e.g., 500"
                   value={recAmount}
                   onChange={(e) => setRecAmount(e.target.value)}
-                  className="w-full min-h-[42px] rounded-xl border border-slate-200 bg-white px-3 text-sm tabular-nums text-slate-900"
+                  className="w-full min-h-[42px] rounded-xl liquid-glass-input px-3 text-sm tabular-nums text-slate-900"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                   Category
                 </label>
                 <select
                   value={recCategoryId}
                   onChange={(e) => setRecCategoryId(e.target.value)}
-                  className="w-full min-h-[42px] rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900"
+                  className="w-full min-h-[42px] rounded-xl liquid-glass-input px-3 text-sm text-slate-900"
                 >
                   {categories.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -720,13 +720,13 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                   Payment Method
                 </label>
                 <select
                   value={recMethod}
                   onChange={(e) => setRecMethod(e.target.value as PaymentMethod)}
-                  className="w-full min-h-[42px] rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900"
+                  className="w-full min-h-[42px] rounded-xl liquid-glass-input px-3 text-sm text-slate-900"
                 >
                   {PAYMENT_METHODS.map((m) => (
                     <option key={m} value={m}>
@@ -739,10 +739,10 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
               <div>
-                <span className="block text-[11px] font-semibold text-slate-500 mb-1">
+                <span className="block text-[11px] font-semibold text-slate-600 mb-1">
                   Deduction Cycle
                 </span>
-                <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-200/70">
+                <div className="grid grid-cols-3 gap-1 p-1 rounded-xl liquid-glass-pill">
                   {(['daily', 'monthly', 'yearly'] as FixedFrequency[]).map((freq) => (
                     <button
                       key={freq}
@@ -750,7 +750,7 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
                       onClick={() => setRecFrequency(freq)}
                       className={`min-h-[36px] rounded-lg text-xs font-bold transition-all ${
                         recFrequency === freq
-                          ? 'bg-white text-violet-700 shadow-sm'
+                          ? 'bg-white/95 text-violet-700 shadow-sm'
                           : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
@@ -761,20 +761,20 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                   Start Date
                 </label>
                 <input
                   type="date"
                   value={recStartDate}
                   onChange={(e) => setRecStartDate(e.target.value)}
-                  className="w-full min-h-[42px] rounded-xl border border-slate-200 bg-white px-3 text-sm tabular-nums text-slate-900"
+                  className="w-full min-h-[42px] rounded-xl liquid-glass-input px-3 text-sm tabular-nums text-slate-900"
                 />
               </div>
 
               <button
                 type="submit"
-                className="min-h-[44px] rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold px-4"
+                className="min-h-[44px] rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold px-4 shadow-sm"
               >
                 Save &amp; Enable Auto-Cut
               </button>
@@ -787,7 +787,7 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
             No fixed expenses scheduled yet. Add daily, monthly, or yearly expenses like hostel rent, mess fees, or annual passes to cut them automatically.
           </p>
         ) : (
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-white/60">
             {recurring.map((item) => {
               const cat = categories.find((c) => c.id === item.categoryId);
               const freq = item.frequency ?? 'monthly';
@@ -840,10 +840,10 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
                     <button
                       type="button"
                       onClick={() => onToggleRecurring(item.id)}
-                      className={`min-h-[34px] px-2.5 py-1 rounded-xl text-xs font-semibold ${
+                      className={`min-h-[34px] px-2.5 py-1 rounded-xl text-xs font-semibold transition-colors ${
                         item.active
-                          ? 'bg-violet-50 text-violet-700'
-                          : 'bg-slate-100 text-slate-500'
+                          ? 'liquid-glass-pill bg-violet-50/80 text-violet-700'
+                          : 'liquid-glass-pill text-slate-500'
                       }`}
                     >
                       {item.active ? 'Active' : 'Paused'}

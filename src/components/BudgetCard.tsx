@@ -32,20 +32,22 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
 
   let barColorClass = 'bg-gradient-to-r from-[#7C3AED] to-[#A855F7]';
   let statusTextClass = 'text-violet-700';
-  let cardBorderClass = 'border-slate-200/80 bg-white';
+  let cardBorderClass = 'liquid-glass';
   let statusLabel = 'On track';
   let StatusIcon = CheckCircle2;
 
   if (isExceeded) {
     barColorClass = 'bg-rose-600';
     statusTextClass = 'text-rose-700';
-    cardBorderClass = 'border-rose-300 bg-rose-50/35';
+    cardBorderClass =
+      'liquid-glass border-rose-300/90 bg-gradient-to-br from-rose-50/75 to-white/60';
     statusLabel = 'Over budget';
     StatusIcon = AlertCircle;
   } else if (isWarning) {
     barColorClass = 'bg-amber-500';
-    statusTextClass = 'text-amber-700';
-    cardBorderClass = 'border-amber-300 bg-amber-50/25';
+    statusTextClass = 'text-amber-800';
+    cardBorderClass =
+      'liquid-glass border-amber-300/90 bg-gradient-to-br from-amber-50/70 to-white/60';
     statusLabel = 'Nearing limit';
     StatusIcon = AlertTriangle;
   }
@@ -53,13 +55,13 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
   const remaining = safeLimit - spent;
 
   return (
-    <div className={`rounded-3xl border p-5 shadow-sm transition-colors ${cardBorderClass}`}>
+    <div className={`rounded-3xl p-5 transition-colors ${cardBorderClass}`}>
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div>
           <h3 className="text-sm font-bold text-slate-900">
             Monthly Budget Progress
           </h3>
-          <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
+          <p className="text-xs text-slate-600 mt-0.5 tabular-nums">
             {safeLimit > 0
               ? `${formatCurrency(spent, currencyCode)} of ${formatCurrency(safeLimit, currencyCode)} spent`
               : 'No monthly budget set yet'}
@@ -79,7 +81,7 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
             <button
               type="button"
               onClick={onEditBudget}
-              className="text-xs font-bold text-violet-600 hover:underline min-h-[32px] px-1"
+              className="text-xs font-bold text-violet-700 hover:underline min-h-[32px] px-1"
             >
               Adjust
             </button>
@@ -92,7 +94,7 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
           {/* Progress Track with 75% Warning Tick & 100% Red Limit Line */}
           <div className="relative pt-1 pb-1">
             <div
-              className="relative h-3.5 w-full rounded-full bg-slate-100 overflow-hidden"
+              className="relative h-3.5 w-full rounded-full bg-white/65 border border-white/80 overflow-hidden shadow-inner"
               role="progressbar"
               aria-valuenow={Math.min(100, roundedPct)}
               aria-valuemin={0}
@@ -118,7 +120,7 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
             />
           </div>
 
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 tabular-nums">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 tabular-nums">
             <span className={isExceeded ? 'font-bold text-rose-700' : ''}>
               {remaining >= 0
                 ? `${formatCurrency(remaining, currencyCode)} remaining`

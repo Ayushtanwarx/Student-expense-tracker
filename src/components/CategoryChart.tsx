@@ -48,18 +48,18 @@ export const CategoryChart: React.FC<CategoryChartProps> = ({
     .sort((a, b) => b.value - a.value);
 
   return (
-    <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 flex flex-col">
+    <div className="rounded-3xl liquid-glass p-5 flex flex-col">
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+          <h3 className="text-base font-bold text-slate-900">
             Expenses Report
           </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-slate-600">
             Current month by category
           </p>
         </div>
         {grandTotal > 0 && (
-          <span className="text-sm font-bold tabular-nums text-violet-700 dark:text-violet-300">
+          <span className="text-sm font-bold tabular-nums text-violet-700">
             {formatCurrency(grandTotal, currencyCode)}
           </span>
         )}
@@ -67,13 +67,13 @@ export const CategoryChart: React.FC<CategoryChartProps> = ({
 
       {data.length === 0 ? (
         <div className="flex-1 min-h-[240px] flex flex-col items-center justify-center text-center px-4">
-          <div className="w-12 h-12 rounded-2xl bg-violet-50 dark:bg-violet-950/60 text-violet-500 flex items-center justify-center mb-3">
+          <div className="w-12 h-12 rounded-2xl bg-violet-500/15 border border-violet-200/70 text-violet-600 flex items-center justify-center mb-3">
             <PieChartIcon className="w-6 h-6" />
           </div>
-          <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+          <p className="text-sm font-semibold text-slate-800">
             No category data this month
           </p>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+          <p className="text-xs text-slate-600 mt-1">
             Tap + to add an expense and see your colorful breakdown.
           </p>
         </div>
@@ -119,10 +119,10 @@ export const CategoryChart: React.FC<CategoryChartProps> = ({
 
             {/* Center readout */}
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-2">
-              <span className="text-[11px] font-medium text-slate-400">
+              <span className="text-[11px] font-medium text-slate-500">
                 Total Expenses
               </span>
-              <span className="text-base font-bold tabular-nums text-slate-900 dark:text-slate-100 max-w-[110px] truncate mt-0.5">
+              <span className="text-base font-bold tabular-nums text-slate-900 max-w-[110px] truncate mt-0.5">
                 {formatCurrency(grandTotal, currencyCode, { compact: grandTotal >= 100000 })}
               </span>
             </div>
@@ -139,15 +139,15 @@ export const CategoryChart: React.FC<CategoryChartProps> = ({
                     className="w-3 h-3 rounded-full shrink-0"
                     style={{ backgroundColor: item.color }}
                   />
-                  <span className="font-semibold text-slate-700 dark:text-slate-300 truncate">
+                  <span className="font-semibold text-slate-700 truncate">
                     {item.name}
                   </span>
                 </div>
                 <div className="flex items-center gap-2 shrink-0 tabular-nums">
-                  <span className="font-bold text-slate-900 dark:text-slate-100">
+                  <span className="font-bold text-slate-900">
                     {formatCurrency(item.value, currencyCode)}
                   </span>
-                  <span className="text-slate-400 dark:text-slate-500 w-8 text-right">
+                  <span className="text-slate-500 w-8 text-right">
                     {item.share}%
                   </span>
                 </div>

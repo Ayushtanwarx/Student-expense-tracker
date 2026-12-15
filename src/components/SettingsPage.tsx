@@ -162,16 +162,16 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       <form
         onSubmit={handleSaveProfile}
         noValidate
-        className="rounded-3xl bg-white border border-slate-200/80 p-5 sm:p-6 space-y-4 shadow-sm"
+        className="rounded-3xl liquid-glass p-5 sm:p-6 space-y-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-violet-100 text-violet-600 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-violet-500/15 border border-violet-200/70 text-violet-600 flex items-center justify-center">
               <User className="w-5 h-5" />
             </div>
             <div>
               <h3 className="text-base font-bold text-slate-900">Your Student Profile</h3>
-              <p className="text-xs text-slate-500">Shown in your dashboard greeting</p>
+              <p className="text-xs text-slate-600">Shown in your dashboard greeting</p>
             </div>
           </div>
 
@@ -185,7 +185,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 className={`w-7 h-7 rounded-full bg-gradient-to-br ${preset.bg} transition-transform ${
                   avatarId === preset.id
                     ? 'ring-2 ring-offset-2 ring-violet-600 scale-110'
-                    : 'opacity-70 hover:opacity-100'
+                    : 'opacity-75 hover:opacity-100'
                 }`}
               />
             ))}
@@ -194,7 +194,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
-            <label className="block text-xs font-semibold text-slate-500 mb-1">
+            <label className="block text-xs font-semibold text-slate-600 mb-1">
               Full Name
             </label>
             <input
@@ -202,11 +202,11 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full min-h-[44px] rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500"
+              className="w-full min-h-[44px] rounded-2xl liquid-glass-input px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-500 mb-1">
+            <label className="block text-xs font-semibold text-slate-600 mb-1">
               Mobile Number
             </label>
             <input
@@ -214,29 +214,29 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               required
               value={mobile}
               onChange={(e) => setMobile(e.target.value)}
-              className="w-full min-h-[44px] rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm tabular-nums text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500"
+              className="w-full min-h-[44px] rounded-2xl liquid-glass-input px-3.5 py-2 text-sm tabular-nums text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-500 mb-1">
+            <label className="block text-xs font-semibold text-slate-600 mb-1">
               College / School
             </label>
             <input
               type="text"
               value={institution}
               onChange={(e) => setInstitution(e.target.value)}
-              className="w-full min-h-[44px] rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500"
+              className="w-full min-h-[44px] rounded-2xl liquid-glass-input px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-500 mb-1">
+            <label className="block text-xs font-semibold text-slate-600 mb-1">
               Course / Class
             </label>
             <input
               type="text"
               value={courseOrGrade}
               onChange={(e) => setCourseOrGrade(e.target.value)}
-              className="w-full min-h-[44px] rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500"
+              className="w-full min-h-[44px] rounded-2xl liquid-glass-input px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500"
             />
           </div>
         </div>
@@ -244,7 +244,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         <div className="flex justify-end">
           <button
             type="submit"
-            className="min-h-[44px] px-5 py-2 rounded-2xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-bold inline-flex items-center gap-2 transition-colors"
+            className="min-h-[44px] px-5 py-2 rounded-2xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-bold inline-flex items-center gap-2 shadow-sm transition-colors"
           >
             {profileSaved ? (
               <>
@@ -259,7 +259,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       </form>
 
       {/* Currency Preference */}
-      <div className="rounded-3xl bg-white border border-slate-200/80 p-5 flex flex-wrap items-center justify-between gap-4 shadow-sm">
+      <div className="rounded-3xl liquid-glass p-5 flex flex-wrap items-center justify-between gap-4">
         <div>
           <label
             htmlFor="currency-select"
@@ -267,7 +267,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           >
             Display Currency
           </label>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-slate-600 mt-0.5">
             Applies to wallet balance, expenses, budgets, and charts
           </p>
         </div>
@@ -275,7 +275,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           id="currency-select"
           value={currencyCode}
           onChange={(e) => onChangeCurrency(e.target.value as CurrencyCode)}
-          className="min-h-[44px] rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500"
+          className="min-h-[44px] rounded-2xl liquid-glass-input px-3.5 py-2 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500"
         >
           {Object.values(CURRENCIES).map((c) => (
             <option key={c.code} value={c.code}>
@@ -286,10 +286,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       </div>
 
       {/* Custom Categories */}
-      <div className="rounded-3xl bg-white border border-slate-200/80 p-5 sm:p-6 space-y-4 shadow-sm">
+      <div className="rounded-3xl liquid-glass p-5 sm:p-6 space-y-4">
         <div>
           <h3 className="text-base font-bold text-slate-900">Custom Categories</h3>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-slate-600 mt-0.5">
             Add your own categories alongside the 9 built-in student defaults
           </p>
         </div>
@@ -299,7 +299,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             <div className="sm:col-span-2">
               <label
                 htmlFor="custom-category-name"
-                className="block text-xs font-medium text-slate-500 mb-1"
+                className="block text-xs font-medium text-slate-600 mb-1"
               >
                 Category Name
               </label>
@@ -310,14 +310,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 placeholder="e.g., Campus Cafe, Laundry, Club Dues"
                 value={catName}
                 onChange={(e) => setCatName(e.target.value)}
-                className="w-full min-h-[44px] rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                className="w-full min-h-[44px] rounded-2xl liquid-glass-input px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500"
               />
             </div>
 
             <div>
               <label
                 htmlFor="custom-category-icon"
-                className="block text-xs font-medium text-slate-500 mb-1"
+                className="block text-xs font-medium text-slate-600 mb-1"
               >
                 Icon
               </label>
@@ -325,7 +325,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 id="custom-category-icon"
                 value={catIcon}
                 onChange={(e) => setCatIcon(e.target.value as CategoryIconKey)}
-                className="w-full min-h-[44px] rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                className="w-full min-h-[44px] rounded-2xl liquid-glass-input px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500"
               >
                 {CUSTOM_ICON_OPTIONS.map((opt) => (
                   <option key={opt.key} value={opt.key}>
@@ -338,7 +338,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-medium text-slate-500 mr-1">Color:</span>
+              <span className="text-xs font-medium text-slate-600 mr-1">Color:</span>
               {CUSTOM_COLOR_SWATCHES.map((hex) => (
                 <button
                   key={hex}
@@ -357,7 +357,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
             <button
               type="submit"
-              className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-bold transition-colors"
+              className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-bold shadow-sm transition-colors"
             >
               <Plus className="w-4 h-4" />
               Add Category
@@ -366,7 +366,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         </form>
 
         {customCategories.length > 0 && (
-          <div className="pt-2 border-t border-slate-100 divide-y divide-slate-100">
+          <div className="pt-2 border-t border-white/60 divide-y divide-white/60">
             {customCategories.map((cat) => (
               <div key={cat.id} className="py-2.5 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
@@ -382,7 +382,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   type="button"
                   onClick={() => onDeleteCategory(cat.id)}
                   aria-label={`Delete custom category ${cat.name}`}
-                  className="min-h-[38px] min-w-[38px] rounded-xl flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                  className="min-h-[38px] min-w-[38px] rounded-xl flex items-center justify-center text-slate-500 hover:text-rose-600 hover:bg-rose-500/10"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -393,10 +393,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       </div>
 
       {/* Data Tools */}
-      <div className="rounded-3xl bg-white border border-slate-200/80 p-5 sm:p-6 space-y-4 shadow-sm">
+      <div className="rounded-3xl liquid-glass p-5 sm:p-6 space-y-4">
         <div>
           <h3 className="text-base font-bold text-slate-900">Data Backup &amp; Tools</h3>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-slate-600 mt-0.5">
             All your data stays privately in this browser&apos;s localStorage
           </p>
         </div>
@@ -405,7 +405,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           <button
             type="button"
             onClick={handleExportCSV}
-            className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-2xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-sm font-semibold text-slate-800 transition-colors"
+            className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-2xl liquid-glass-pill hover:bg-white/80 text-sm font-semibold text-slate-800 transition-colors"
           >
             <Download className="w-4 h-4 text-violet-600" />
             Export CSV
@@ -422,7 +422,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-2xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-sm font-semibold text-slate-800 transition-colors"
+            className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-2xl liquid-glass-pill hover:bg-white/80 text-sm font-semibold text-slate-800 transition-colors"
           >
             <Upload className="w-4 h-4 text-sky-600" />
             Import CSV
@@ -431,29 +431,29 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           <button
             type="button"
             onClick={onRequestResetAll}
-            className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-2xl border border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-sm font-semibold text-rose-700 transition-colors"
+            className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-2xl border border-rose-300/80 bg-rose-500/12 backdrop-blur-xl hover:bg-rose-500/20 text-sm font-semibold text-rose-700 transition-colors"
           >
             <Trash2 className="w-4 h-4" />
             Reset all data
           </button>
         </div>
 
-        {importSummary && <p className="text-xs text-slate-600">{importSummary}</p>}
+        {importSummary && <p className="text-xs text-slate-700">{importSummary}</p>}
 
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-slate-500">
           CSV format: Date (YYYY-MM-DD), Category, Amount, Payment Method (UPI/Cash/Card), Note
         </p>
       </div>
 
       {/* PWA Install */}
-      <div className="rounded-3xl bg-white border border-slate-200/80 p-5 flex flex-wrap items-center justify-between gap-4 shadow-sm">
+      <div className="rounded-3xl liquid-glass p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-violet-100 text-violet-600 flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-violet-500/15 border border-violet-200/70 text-violet-600 flex items-center justify-center shrink-0">
             <Smartphone className="w-5 h-5" />
           </div>
           <div>
             <h3 className="text-base font-bold text-slate-900">Install StudentSpend</h3>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-600 mt-0.5">
               Add to your phone home screen for quick 3-tap logging offline
             </p>
           </div>

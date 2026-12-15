@@ -41,20 +41,20 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
   if (expenses.length === 0) {
     return (
       <div className="py-10 px-4 text-center">
-        <div className="mx-auto w-12 h-12 rounded-2xl bg-violet-50 dark:bg-violet-950/50 text-violet-500 flex items-center justify-center mb-3">
+        <div className="mx-auto w-12 h-12 rounded-2xl bg-violet-500/15 border border-violet-200/70 text-violet-600 flex items-center justify-center mb-3">
           <Receipt className="w-6 h-6" />
         </div>
-        <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+        <h3 className="text-sm font-bold text-slate-900">
           {emptyTitle}
         </h3>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
+        <p className="mt-1 text-sm text-slate-600 max-w-sm mx-auto">
           {emptyMessage}
         </p>
         {onQuickAdd && (
           <button
             type="button"
             onClick={onQuickAdd}
-            className="mt-4 min-h-[44px] px-5 py-2 rounded-2xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-bold transition-colors"
+            className="mt-4 min-h-[44px] px-5 py-2 rounded-2xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-bold shadow-sm transition-colors"
           >
             Add your first expense
           </button>
@@ -70,7 +70,7 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
     return (
       <div
         key={expense.id}
-        className="group flex items-center justify-between gap-3 py-3 px-2 rounded-2xl hover:bg-[#F8F7FC] dark:hover:bg-slate-800/40 transition-colors"
+        className="group flex items-center justify-between gap-3 py-3 px-2 rounded-2xl hover:bg-white/55 transition-colors"
       >
         <div className="flex items-center gap-3 min-w-0">
           <div
@@ -81,10 +81,10 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
           </div>
 
           <div className="min-w-0">
-            <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+            <p className="text-sm font-bold text-slate-900 truncate">
               {title}
             </p>
-            <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+            <div className="flex items-center gap-1.5 text-xs text-slate-600 truncate mt-0.5">
               <span>{category.name}</span>
               <span aria-hidden="true">·</span>
               <span>{expense.paymentMethod}</span>
@@ -99,7 +99,7 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
         </div>
 
         <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-          <span className="text-sm sm:text-base font-bold tabular-nums text-rose-600 dark:text-rose-400">
+          <span className="text-sm sm:text-base font-bold tabular-nums text-rose-600">
             -{formatCurrency(expense.amount, currencyCode)}
           </span>
 
@@ -110,7 +110,7 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
                   type="button"
                   onClick={() => onEdit(expense)}
                   aria-label={`Edit ${title}`}
-                  className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-slate-400 hover:text-violet-600 dark:hover:text-violet-400 hover:bg-violet-50 dark:hover:bg-violet-950/40 transition-colors"
+                  className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-slate-500 hover:text-violet-700 hover:bg-white/70 transition-colors"
                 >
                   <Pencil className="w-4 h-4" />
                 </button>
@@ -120,7 +120,7 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
                   type="button"
                   onClick={() => onDelete(expense)}
                   aria-label={`Delete ${title}`}
-                  className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
+                  className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-slate-500 hover:text-rose-600 hover:bg-rose-500/10 transition-colors"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -133,7 +133,7 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
   };
 
   if (!grouped) {
-    return <div className="divide-y divide-slate-100 dark:divide-slate-800/80">{expenses.map(renderRow)}</div>;
+    return <div className="divide-y divide-white/60">{expenses.map(renderRow)}</div>;
   }
 
   const groups = new Map<string, Expense[]>();
@@ -153,15 +153,15 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
 
         return (
           <section key={dateKey} aria-label={formatDateHeading(dateKey)}>
-            <div className="flex items-center justify-between pb-2 mb-1 border-b border-slate-100 dark:border-slate-800">
-              <h3 className="text-xs font-bold text-slate-500 dark:text-slate-400">
+            <div className="flex items-center justify-between pb-2 mb-1 border-b border-white/60">
+              <h3 className="text-xs font-bold text-slate-600">
                 {formatDateHeading(dateKey)}
               </h3>
-              <span className="text-xs font-bold tabular-nums text-slate-700 dark:text-slate-200">
+              <span className="text-xs font-bold tabular-nums text-slate-800">
                 Total {formatCurrency(dayTotal, currencyCode)}
               </span>
             </div>
-            <div className="divide-y divide-slate-100 dark:divide-slate-800/70">
+            <div className="divide-y divide-white/60">
               {items.map(renderRow)}
             </div>
           </section>
