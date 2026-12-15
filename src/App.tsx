@@ -1,6 +1,10 @@
 import {
+  AlertCircle,
+  AlertTriangle,
   ArrowLeftRight,
   BarChart3,
+  Bell,
+  CheckCircle2,
   Flame,
   Gamepad2,
   LayoutDashboard,
@@ -9,8 +13,9 @@ import {
   Settings,
   TrendingUp,
   Wallet,
+  X,
 } from 'lucide-react';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BudgetPage } from './components/BudgetPage';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { Dashboard } from './components/Dashboard';
@@ -25,18 +30,12 @@ import {
   AVATAR_PRESETS,
   BADGE_DEFINITIONS,
   createEmptyGamification,
-  createInitialGamification,
-  createSampleExpenses,
-  createSampleIncomes,
-  createSampleRecurring,
-  createSampleSplits,
-  DEFAULT_BUDGET,
   DEFAULT_CATEGORIES,
-  DEFAULT_SAVINGS_GOAL,
   EMPTY_BUDGET,
 } from './constants/defaults';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import {
+  AppAlert,
   AppTab,
   BadgeId,
   BudgetConfig,
@@ -53,7 +52,7 @@ import {
   ToastMessage,
   UserProfile,
 } from './types/expense';
-import { getMonthKey, getTodayISO } from './utils/formatters';
+import { formatCurrency, getMonthKey, getTodayISO } from './utils/formatters';
 
 const DESKTOP_NAV_ITEMS: {
   id: AppTab;
@@ -71,9 +70,9 @@ const DESKTOP_NAV_ITEMS: {
 const PAGE_TITLES: Record<AppTab, { title: string; subtitle: string }> = {
   dashboard: { title: 'Dashboard', subtitle: 'Your wallet balance & daily spending' },
   transactions: { title: 'Transactions', subtitle: 'Expenses, inward money, and split bills' },
-  budget: { title: 'My Plan', subtitle: 'Monthly limits, savings goals, and recurring bills' },
+  budget: { title: 'My Plan', subtitle: 'Budget limits, savings goals, and fixed auto-cut bills' },
   insights: { title: 'Report & Insights', subtitle: 'Monthly trends and smart student tips' },
-  games: { title: 'Games & Streaks', subtitle: 'Keep your streak alive, play games, and collect badges' },
+  games: { title: 'Games & Streaks', subtitle: 'Keep your real streak alive, play games, and collect badges' },
   settings: { title: 'Settings', subtitle: 'Profile, categories, and CSV backup' },
 };
 
@@ -81,6 +80,104 @@ function getYesterdayISO(): string {
   const d = new Date();
   d.setDate(d.getDate() - 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function addDaysISO(isoDate: string, deltaDays: number): string {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const dt = new Date(y, (m || 1) - 1, (d || 1) + deltaDays);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+}
+
+/**
+ * Evaluates active Daily / Monthly / Yearly fixed expenses and generates
+ * any due auto-deducted Expense records up to todayISO.
+ */
+function processDueFixedExpenses(
+  items: RecurringExpense[],
+  todayISO: string
+): {
+  updatedItems: RecurringExpense[];
+  createdExpenses: Expense[];
+} {
+  const currentMonthKey = todayISO.slice(0, 7);
+  const currentYearKey = todayISO.slice(0, 4);
+  const now = Date.now();
+  const createdExpenses: Expense[] = [];
+
+  const updatedItems = items.map((item, idx) => {
+    if (!item.active) return item;
+
+    const freq = item.frequency ?? 'monthly';
+    const startDate = item.startDate || todayISO;
+    if (startDate > todayISO) return item;
+
+    if (freq === 'daily') {
+      if (item.lastAppliedPeriod === todayISO) return item;
+
+      // Determine first unapplied date, capped to 7 days max catch-up
+      const nextAfterLast = item.lastAppliedPeriod
+        ? addDaysISO(item.lastAppliedPeriod, 1)
+        : startDate;
+      const minWindowStart = addDaysISO(todayISO, -6);
+      const effectiveStart =
+        nextAfterLast > minWindowStart ? nextAfterLast : minWindowStart;
+
+      let cursor = effectiveStart > startDate ? effectiveStart : startDate;
+      let count = 0;
+      while (cursor <= todayISO && count < 7) {
+        createdExpenses.push({
+          id: `exp-fixed-${now}-${idx}-${count}-${Math.random().toString(36).slice(2, 5)}`,
+          amount: item.amount,
+          categoryId: item.categoryId,
+          date: cursor,
+          note: `${item.title} (Daily fixed)`,
+          paymentMethod: item.paymentMethod,
+          createdAt: now - idx * 10 - count,
+          recurringId: item.id,
+        });
+        cursor = addDaysISO(cursor, 1);
+        count++;
+      }
+
+      return { ...item, lastAppliedPeriod: todayISO };
+    }
+
+    if (freq === 'monthly') {
+      if (startDate.slice(0, 7) <= currentMonthKey && item.lastAppliedPeriod !== currentMonthKey) {
+        createdExpenses.push({
+          id: `exp-fixed-${now}-${idx}-${Math.random().toString(36).slice(2, 5)}`,
+          amount: item.amount,
+          categoryId: item.categoryId,
+          date: todayISO,
+          note: `${item.title} (Monthly fixed)`,
+          paymentMethod: item.paymentMethod,
+          createdAt: now - idx * 10,
+          recurringId: item.id,
+        });
+        return { ...item, lastAppliedPeriod: currentMonthKey };
+      }
+      return item;
+    }
+
+    // Yearly
+    if (startDate.slice(0, 4) <= currentYearKey && item.lastAppliedPeriod !== currentYearKey) {
+      createdExpenses.push({
+        id: `exp-fixed-${now}-${idx}-${Math.random().toString(36).slice(2, 5)}`,
+        amount: item.amount,
+        categoryId: item.categoryId,
+        date: todayISO,
+        note: `${item.title} (Yearly fixed)`,
+        paymentMethod: item.paymentMethod,
+        createdAt: now - idx * 10,
+        recurringId: item.id,
+      });
+      return { ...item, lastAppliedPeriod: currentYearKey };
+    }
+
+    return item;
+  });
+
+  return { updatedItems, createdExpenses };
 }
 
 export default function App() {
@@ -102,18 +199,14 @@ export default function App() {
     null
   );
 
-  // Persistent localStorage state
+  // Real-only persistent localStorage state (ZERO demo data)
   const [expenses, setExpenses] = useLocalStorage<Expense[]>(
     'studentspend_expenses',
-    createSampleExpenses
+    []
   );
   const [incomes, setIncomes] = useLocalStorage<IncomeEntry[]>(
     'studentspend_incomes',
-    createSampleIncomes
-  );
-  const [hasSampleData, setHasSampleData] = useLocalStorage<boolean>(
-    'studentspend_sample_active',
-    true
+    []
   );
   const [categories, setCategories] = useLocalStorage<Category[]>(
     'studentspend_categories',
@@ -121,19 +214,19 @@ export default function App() {
   );
   const [budget, setBudget] = useLocalStorage<BudgetConfig>(
     'studentspend_budget',
-    DEFAULT_BUDGET
+    EMPTY_BUDGET
   );
   const [savingsGoal, setSavingsGoal] = useLocalStorage<SavingsGoal | null>(
     'studentspend_savings_goal',
-    DEFAULT_SAVINGS_GOAL
+    null
   );
   const [recurring, setRecurring] = useLocalStorage<RecurringExpense[]>(
     'studentspend_recurring',
-    createSampleRecurring
+    []
   );
   const [splits, setSplits] = useLocalStorage<SplitExpense[]>(
     'studentspend_splits',
-    createSampleSplits
+    []
   );
   const [currencyCode, setCurrencyCode] = useLocalStorage<CurrencyCode>(
     'studentspend_currency',
@@ -141,10 +234,10 @@ export default function App() {
   );
   const [gamification, setGamification] = useLocalStorage<GamificationState>(
     'studentspend_gamification',
-    createInitialGamification
+    createEmptyGamification
   );
 
-  // Modal & confirmation states
+  // Modal & notification states
   const [formOpen, setFormOpen] = useState(false);
   const [formInitialMode, setFormInitialMode] = useState<'expense' | 'income'>('expense');
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
@@ -152,15 +245,113 @@ export default function App() {
   const [deletingExpense, setDeletingExpense] = useState<Expense | null>(null);
   const [deletingIncome, setDeletingIncome] = useState<IncomeEntry | null>(null);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+  const [alertsOpen, setAlertsOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  const startupSyncedRef = useRef(false);
 
   const notify = useCallback((text: string, type: 'success' | 'info' | 'error' = 'success') => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     setToasts((prev) => [...prev.slice(-2), { id, text, type }]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 3200);
+    }, 3600);
   }, []);
+
+  // One-time startup sanitation (removes any legacy demo items from earlier builds)
+  // + real streak expiry check + fixed auto-cut expense processing
+  useEffect(() => {
+    if (startupSyncedRef.current) return;
+    startupSyncedRef.current = true;
+
+    const todayISO = getTodayISO();
+    const yesterdayISO = getYesterdayISO();
+
+    let cleanExpenses = expenses;
+    let cleanIncomes = incomes;
+    let cleanRecurring = recurring;
+
+    try {
+      if (!localStorage.getItem('studentspend_clean_v3')) {
+        cleanExpenses = expenses.filter((e) => !e.id.startsWith('sample-exp-'));
+        cleanIncomes = incomes.filter((i) => !i.id.startsWith('sample-inc-'));
+        cleanRecurring = recurring.filter(
+          (r) => r.id !== 'rec-rent' && r.id !== 'rec-wifi'
+        );
+        const cleanSplits = splits.filter(
+          (s) => s.id !== 'split-1' && s.id !== 'split-2'
+        );
+
+        if (cleanExpenses.length !== expenses.length) setExpenses(cleanExpenses);
+        if (cleanIncomes.length !== incomes.length) setIncomes(cleanIncomes);
+        if (cleanSplits.length !== splits.length) setSplits(cleanSplits);
+
+        if (
+          savingsGoal &&
+          savingsGoal.id === 'goal-laptop' &&
+          savingsGoal.targetAmount === 40000 &&
+          savingsGoal.savedAmount === 14500
+        ) {
+          setSavingsGoal(null);
+        }
+
+        if (cleanExpenses.length === 0 && cleanIncomes.length === 0) {
+          setGamification(createEmptyGamification());
+        }
+
+        localStorage.removeItem('studentspend_sample_active');
+        localStorage.setItem('studentspend_clean_v3', '1');
+      }
+    } catch {
+      // Ignore storage error
+    }
+
+    // Real streak check: reset streak to 0 if user missed yesterday and hasn't logged today
+    setGamification((prev) => {
+      if (
+        prev.lastActiveDate &&
+        prev.lastActiveDate !== todayISO &&
+        prev.lastActiveDate !== yesterdayISO &&
+        prev.currentStreak > 0
+      ) {
+        return { ...prev, currentStreak: 0 };
+      }
+      return prev;
+    });
+
+    // Process due Daily / Monthly / Yearly fixed expenses automatically
+    const { updatedItems, createdExpenses } = processDueFixedExpenses(
+      cleanRecurring,
+      todayISO
+    );
+    if (createdExpenses.length > 0) {
+      setRecurring(updatedItems);
+      setExpenses((prev) => [...createdExpenses, ...prev]);
+      setTimeout(() => {
+        notify(
+          `Auto-deducted ${createdExpenses.length} fixed ${
+            createdExpenses.length === 1 ? 'expense' : 'expenses'
+          } from wallet.`,
+          'info'
+        );
+      }, 300);
+    } else if (cleanRecurring.length !== recurring.length) {
+      setRecurring(cleanRecurring);
+    }
+  }, [
+    expenses,
+    incomes,
+    recurring,
+    splits,
+    savingsGoal,
+    setExpenses,
+    setIncomes,
+    setRecurring,
+    setSplits,
+    setSavingsGoal,
+    setGamification,
+    notify,
+  ]);
 
   const awardProgress = useCallback(
     (opts: {
@@ -237,16 +428,16 @@ export default function App() {
     [notify, setGamification]
   );
 
-  // Passive badges
+  // Passive real achievement badges (only unlock on genuine user progress)
   useEffect(() => {
     const currentMonthKey = getMonthKey();
-    const monthSpend = expenses
-      .filter((e) => e.date.startsWith(currentMonthKey))
-      .reduce((s, e) => s + e.amount, 0);
+    const monthExpenses = expenses.filter((e) => e.date.startsWith(currentMonthKey));
+    const monthSpend = monthExpenses.reduce((s, e) => s + e.amount, 0);
 
     const toUnlock: BadgeId[] = [];
     if (
       budget.monthlyLimit > 0 &&
+      monthExpenses.length >= 3 &&
       monthSpend > 0 &&
       monthSpend <= budget.monthlyLimit * 0.75 &&
       !gamification.unlockedBadges.includes('budget_guardian')
@@ -265,10 +456,106 @@ export default function App() {
     }
   }, [expenses, budget.monthlyLimit, savingsGoal, gamification.unlockedBadges, awardProgress]);
 
-  const currentMonthKey = getMonthKey();
-  const pendingRecurring = useMemo(
-    () => recurring.filter((r) => r.active && r.lastAppliedMonth !== currentMonthKey),
-    [recurring, currentMonthKey]
+  // Real-time Alerts & Reminders (Monthly Red Line, Category Limits, Low/Empty Wallet)
+  const alerts = useMemo<AppAlert[]>(() => {
+    const list: AppAlert[] = [];
+    const currentMonthKey = getMonthKey();
+    const monthExpenses = expenses.filter((e) => e.date.startsWith(currentMonthKey));
+    const monthTotal = monthExpenses.reduce((s, e) => s + e.amount, 0);
+
+    const totalInward = incomes.reduce((s, i) => s + i.amount, 0);
+    const totalOutward = expenses.reduce((s, e) => s + e.amount, 0);
+    const walletBalance = totalInward - totalOutward;
+
+    if (budget.monthlyLimit > 0) {
+      const pct = Math.round((monthTotal / budget.monthlyLimit) * 100);
+      if (pct >= 100) {
+        list.push({
+          id: 'monthly-over',
+          severity: 'danger',
+          title: 'Monthly Red Limit Crossed!',
+          message: `Spent ${formatCurrency(monthTotal, currencyCode)} of ${formatCurrency(
+            budget.monthlyLimit,
+            currencyCode
+          )} (${pct}%).`,
+          actionTab: 'budget',
+        });
+      } else if (pct >= 75) {
+        list.push({
+          id: 'monthly-warn',
+          severity: 'warning',
+          title: 'Approaching Monthly Budget',
+          message: `You have used ${pct}% (${formatCurrency(
+            monthTotal,
+            currencyCode
+          )}) of your ${formatCurrency(budget.monthlyLimit, currencyCode)} budget.`,
+          actionTab: 'budget',
+        });
+      }
+    }
+
+    const monthByCat = new Map<string, number>();
+    for (const e of monthExpenses) {
+      monthByCat.set(e.categoryId, (monthByCat.get(e.categoryId) ?? 0) + e.amount);
+    }
+
+    for (const cat of categories) {
+      const limit = budget.categoryLimits[cat.id] ?? 0;
+      if (limit <= 0) continue;
+      const spent = monthByCat.get(cat.id) ?? 0;
+      const pct = Math.round((spent / limit) * 100);
+      if (pct >= 100) {
+        list.push({
+          id: `cat-over-${cat.id}`,
+          severity: 'danger',
+          title: `${cat.name} Limit Exceeded`,
+          message: `Spent ${formatCurrency(spent, currencyCode)} of ${formatCurrency(
+            limit,
+            currencyCode
+          )} (${pct}%).`,
+          actionTab: 'budget',
+        });
+      } else if (pct >= 75) {
+        list.push({
+          id: `cat-warn-${cat.id}`,
+          severity: 'warning',
+          title: `${cat.name} Nearing Limit`,
+          message: `${pct}% used (${formatCurrency(spent, currencyCode)} / ${formatCurrency(
+            limit,
+            currencyCode
+          )}).`,
+          actionTab: 'budget',
+        });
+      }
+    }
+
+    if (expenses.length > 0 && walletBalance <= 0) {
+      list.push({
+        id: 'wallet-empty',
+        severity: 'danger',
+        title: walletBalance < 0 ? 'Wallet Balance Negative' : 'Wallet Balance Empty',
+        message: `Your wallet is at ${formatCurrency(
+          walletBalance,
+          currencyCode
+        )}. Add inward money to stay positive.`,
+        actionTab: 'transactions',
+      });
+    } else if (incomes.length > 0 && walletBalance > 0 && walletBalance < 100) {
+      list.push({
+        id: 'wallet-low',
+        severity: 'warning',
+        title: 'Low Wallet Balance',
+        message: `Only ${formatCurrency(walletBalance, currencyCode)} left in your wallet.`,
+        actionTab: 'transactions',
+      });
+    }
+
+    return list;
+  }, [expenses, incomes, categories, budget, currencyCode]);
+
+  const activeFixedCount = useMemo(
+    () => recurring.filter((r) => r.active).length,
+    [recurring]
   );
 
   const handleCompleteOnboarding = (
@@ -331,6 +618,53 @@ export default function App() {
     setFormOpen(true);
   };
 
+  const checkThresholdAlertAfterExpense = (addedAmount: number, categoryId: string, date: string) => {
+    const currentMonthKey = getMonthKey();
+    const totalInward = incomes.reduce((s, i) => s + i.amount, 0);
+    const totalOutward = expenses.reduce((s, e) => s + e.amount, 0) + addedAmount;
+    const nextWallet = totalInward - totalOutward;
+
+    if (date.startsWith(currentMonthKey) && budget.monthlyLimit > 0) {
+      const nextMonthTotal =
+        expenses
+          .filter((e) => e.date.startsWith(currentMonthKey))
+          .reduce((s, e) => s + e.amount, 0) + addedAmount;
+      if (nextMonthTotal >= budget.monthlyLimit) {
+        setTimeout(() => {
+          notify('Alert: Monthly red budget limit exceeded!', 'error');
+        }, 250);
+        return;
+      }
+      if (nextMonthTotal >= budget.monthlyLimit * 0.75) {
+        setTimeout(() => {
+          notify('Reminder: You reached 75%+ of your monthly budget.', 'error');
+        }, 250);
+        return;
+      }
+    }
+
+    const catLimit = budget.categoryLimits[categoryId] ?? 0;
+    if (catLimit > 0 && date.startsWith(currentMonthKey)) {
+      const nextCatSpend =
+        expenses
+          .filter((e) => e.date.startsWith(currentMonthKey) && e.categoryId === categoryId)
+          .reduce((s, e) => s + e.amount, 0) + addedAmount;
+      if (nextCatSpend >= catLimit) {
+        const catName = categories.find((c) => c.id === categoryId)?.name ?? 'Category';
+        setTimeout(() => {
+          notify(`Alert: ${catName} budget limit exceeded!`, 'error');
+        }, 250);
+        return;
+      }
+    }
+
+    if (nextWallet <= 0) {
+      setTimeout(() => {
+        notify('Alert: Your wallet balance is now empty/negative!', 'error');
+      }, 250);
+    }
+  };
+
   const handleSaveExpense = (data: {
     amount: number;
     categoryId: string;
@@ -391,6 +725,7 @@ export default function App() {
       setSplits((prev) => [newSplit, ...prev]);
       awardProgress({ xpGain: 20, touchStreak: true, extraBadges: ['bill_splitter'] });
       notify('Split logged & deducted from wallet! +20 XP');
+      checkThresholdAlertAfterExpense(share, data.categoryId, data.date);
     } else {
       const now = Date.now();
       const newExpense: Expense = {
@@ -405,6 +740,7 @@ export default function App() {
       setExpenses((prev) => [newExpense, ...prev]);
       awardProgress({ xpGain: 15, touchStreak: true });
       notify('Expense saved & deducted from wallet! +15 XP');
+      checkThresholdAlertAfterExpense(data.amount, data.categoryId, data.date);
     }
 
     setFormOpen(false);
@@ -468,17 +804,6 @@ export default function App() {
     notify('Inward money entry deleted.', 'info');
   };
 
-  const handleClearSampleData = () => {
-    setExpenses((prev) => prev.filter((e) => !e.id.startsWith('sample-exp-')));
-    setIncomes((prev) => prev.filter((i) => !i.id.startsWith('sample-inc-')));
-    setSplits((prev) =>
-      prev.filter((s) => !s.id.startsWith('split-1') && !s.id.startsWith('split-2'))
-    );
-    setRecurring((prev) => prev.filter((r) => !r.id.startsWith('rec-')));
-    setHasSampleData(false);
-    notify('Sample data cleared. Ready for your real wallet & expenses.', 'info');
-  };
-
   const handleResetAllData = () => {
     setExpenses([]);
     setIncomes([]);
@@ -488,36 +813,8 @@ export default function App() {
     setRecurring([]);
     setSplits([]);
     setGamification(createEmptyGamification());
-    setHasSampleData(false);
     setResetConfirmOpen(false);
     notify('All StudentSpend data has been reset.', 'info');
-  };
-
-  const handleApplyDueRecurring = () => {
-    if (pendingRecurring.length === 0) return;
-    const now = Date.now();
-    const today = getTodayISO();
-    const createdExpenses: Expense[] = pendingRecurring.map((r, idx) => ({
-      id: `exp-rec-${now}-${idx}`,
-      amount: r.amount,
-      categoryId: r.categoryId,
-      date: today,
-      note: `${r.title} (recurring)`,
-      paymentMethod: r.paymentMethod,
-      createdAt: now - idx,
-      recurringId: r.id,
-    }));
-
-    setExpenses((prev) => [...createdExpenses, ...prev]);
-    setRecurring((prev) =>
-      prev.map((r) =>
-        r.active && r.lastAppliedMonth !== currentMonthKey
-          ? { ...r, lastAppliedMonth: currentMonthKey }
-          : r
-      )
-    );
-    awardProgress({ xpGain: 15, touchStreak: true });
-    notify(`Logged ${createdExpenses.length} recurring bill(s).`);
   };
 
   const handleAddCategory = (cat: Omit<Category, 'id' | 'isCustom'>) => {
@@ -535,7 +832,6 @@ export default function App() {
 
   const handleImportExpenses = (imported: Expense[]) => {
     setExpenses((prev) => [...imported, ...prev]);
-    setHasSampleData(false);
   };
 
   const handleToggleSplitSettled = (splitId: string, participantName: string) => {
@@ -559,22 +855,51 @@ export default function App() {
   };
 
   const handleAddRecurring = (item: Omit<RecurringExpense, 'id'>) => {
-    setRecurring((prev) => [
-      ...prev,
-      { ...item, id: `rec-${Date.now()}-${Math.random().toString(36).slice(2, 5)}` },
-    ]);
-    notify('Recurring expense added.');
+    const todayISO = getTodayISO();
+    const newItem: RecurringExpense = {
+      ...item,
+      id: `rec-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    };
+    const { updatedItems, createdExpenses } = processDueFixedExpenses([newItem], todayISO);
+    setRecurring((prev) => [...prev, ...updatedItems]);
+    if (createdExpenses.length > 0) {
+      setExpenses((prev) => [...createdExpenses, ...prev]);
+      awardProgress({ xpGain: 10, touchStreak: true });
+      notify(
+        `Fixed expense saved & auto-deducted ${formatCurrency(
+          createdExpenses[0].amount,
+          currencyCode
+        )}!`
+      );
+      checkThresholdAlertAfterExpense(
+        createdExpenses.reduce((s, e) => s + e.amount, 0),
+        item.categoryId,
+        todayISO
+      );
+    } else {
+      notify('Fixed expense scheduled.');
+    }
   };
 
   const handleToggleRecurring = (id: string) => {
-    setRecurring((prev) =>
-      prev.map((r) => (r.id === id ? { ...r, active: !r.active } : r))
-    );
+    const todayISO = getTodayISO();
+    const nextList = recurring.map((r) => (r.id === id ? { ...r, active: !r.active } : r));
+    const toggled = nextList.find((r) => r.id === id);
+    if (toggled?.active) {
+      const { updatedItems, createdExpenses } = processDueFixedExpenses(nextList, todayISO);
+      setRecurring(updatedItems);
+      if (createdExpenses.length > 0) {
+        setExpenses((prev) => [...createdExpenses, ...prev]);
+        notify(`Resumed & auto-deducted ${toggled.title}.`, 'info');
+      }
+    } else {
+      setRecurring(nextList);
+    }
   };
 
   const handleDeleteRecurring = (id: string) => {
     setRecurring((prev) => prev.filter((r) => r.id !== id));
-    notify('Recurring expense removed.', 'info');
+    notify('Fixed expense removed.', 'info');
   };
 
   const handleSpinWheel = (challengeTitle: string, rewardXp: number) => {
@@ -624,6 +949,8 @@ export default function App() {
       .slice(0, 2)
       .map((part) => part[0]?.toUpperCase() ?? '')
       .join('') || 'ST';
+
+  const hasDangerAlerts = alerts.some((a) => a.severity === 'danger');
 
   return (
     <div className="min-h-[100dvh] w-full max-w-full overflow-x-hidden touch-pan-y bg-[#F6F5FA] text-slate-900 flex">
@@ -720,6 +1047,23 @@ export default function App() {
           <div className="flex items-center gap-1">
             <button
               type="button"
+              onClick={() => setAlertsOpen(true)}
+              aria-label="Notifications and budget alerts"
+              className="relative min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100"
+            >
+              <Bell className="w-5 h-5" />
+              {alerts.length > 0 && (
+                <span
+                  className={`absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 rounded-full text-[10px] font-bold text-white flex items-center justify-center ${
+                    hasDangerAlerts ? 'bg-rose-600' : 'bg-amber-500'
+                  }`}
+                >
+                  {alerts.length}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
               onClick={() => setActiveTab('insights')}
               aria-label="Report and insights"
               className={`min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center ${
@@ -754,16 +1098,34 @@ export default function App() {
             <p className="text-sm text-slate-500 mt-0.5">{pageMeta.subtitle}</p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('games')}
-            className="min-h-[40px] inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-purple-200 text-xs font-bold text-violet-700 shadow-sm hover:border-violet-400 transition-colors"
-          >
-            <Flame className="w-4 h-4 text-orange-500" />
-            <span className="tabular-nums">
-              {gamification.currentStreak}d streak · {gamification.xp} XP
-            </span>
-          </button>
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setAlertsOpen(true)}
+              aria-label="Notifications and budget alerts"
+              className={`relative min-h-[40px] min-w-[40px] px-3 rounded-full border text-xs font-bold inline-flex items-center gap-1.5 transition-colors ${
+                alerts.length > 0
+                  ? hasDangerAlerts
+                    ? 'bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-100'
+                    : 'bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-100'
+                  : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              <Bell className="w-4 h-4" />
+              <span>{alerts.length > 0 ? `${alerts.length} Alert${alerts.length > 1 ? 's' : ''}` : 'Alerts'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('games')}
+              className="min-h-[40px] inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-purple-200 text-xs font-bold text-violet-700 shadow-sm hover:border-violet-400 transition-colors"
+            >
+              <Flame className="w-4 h-4 text-orange-500" />
+              <span className="tabular-nums">
+                {gamification.currentStreak}d streak · {gamification.xp} XP
+              </span>
+            </button>
+          </div>
         </div>
 
         {/* Main Scrollable Viewport */}
@@ -777,11 +1139,9 @@ export default function App() {
               budget={budget}
               gamification={gamification}
               currencyCode={currencyCode}
-              hasSampleData={hasSampleData}
-              dueRecurringCount={pendingRecurring.length}
-              pendingRecurring={pendingRecurring}
-              onClearSampleData={handleClearSampleData}
-              onApplyDueRecurring={handleApplyDueRecurring}
+              alerts={alerts}
+              activeFixedCount={activeFixedCount}
+              onOpenAlerts={() => setAlertsOpen(true)}
               onNavigate={setActiveTab}
               onQuickAdd={handleOpenQuickAdd}
               onEditExpense={handleOpenEditExpense}
@@ -819,7 +1179,6 @@ export default function App() {
               onAddRecurring={handleAddRecurring}
               onToggleRecurring={handleToggleRecurring}
               onDeleteRecurring={handleDeleteRecurring}
-              onApplyDueRecurring={handleApplyDueRecurring}
             />
           )}
 
@@ -848,13 +1207,11 @@ export default function App() {
               currencyCode={currencyCode}
               categories={categories}
               expenses={expenses}
-              hasSampleData={hasSampleData}
               onUpdateProfile={setProfile}
               onChangeCurrency={setCurrencyCode}
               onAddCategory={handleAddCategory}
               onDeleteCategory={handleDeleteCategory}
               onImportExpenses={handleImportExpenses}
-              onClearSampleData={handleClearSampleData}
               onRequestResetAll={() => setResetConfirmOpen(true)}
               onNotify={notify}
             />
@@ -944,6 +1301,107 @@ export default function App() {
         </div>
       </nav>
 
+      {/* Budget & Wallet Alerts Modal */}
+      {alertsOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/50 backdrop-blur-sm sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="alerts-modal-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setAlertsOpen(false);
+          }}
+        >
+          <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-white border-t sm:border border-slate-200 shadow-2xl max-h-[85dvh] flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between px-5 pt-5 pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <Bell className="w-5 h-5 text-violet-600" />
+                <h2 id="alerts-modal-title" className="text-base font-bold text-slate-900">
+                  Budget &amp; Wallet Alerts
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAlertsOpen(false)}
+                aria-label="Close alerts"
+                className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-slate-400 hover:bg-slate-100"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="overflow-y-auto p-5 space-y-3 pb-safe">
+              {alerts.length === 0 ? (
+                <div className="py-8 text-center space-y-2">
+                  <div className="mx-auto w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                    <CheckCircle2 className="w-6 h-6" />
+                  </div>
+                  <p className="text-sm font-bold text-slate-900">All clear!</p>
+                  <p className="text-xs text-slate-500 max-w-xs mx-auto">
+                    You are safely within your monthly and category limits with no low-wallet warnings.
+                  </p>
+                </div>
+              ) : (
+                alerts.map((alert) => {
+                  const isDanger = alert.severity === 'danger';
+                  return (
+                    <div
+                      key={alert.id}
+                      className={`rounded-2xl border p-4 space-y-2 ${
+                        isDanger
+                          ? 'bg-rose-50 border-rose-200 text-rose-900'
+                          : 'bg-amber-50 border-amber-200 text-amber-900'
+                      }`}
+                    >
+                      <div className="flex items-start gap-2.5">
+                        {isDanger ? (
+                          <AlertCircle className="w-4 h-4 mt-0.5 text-rose-600 shrink-0" />
+                        ) : (
+                          <AlertTriangle className="w-4 h-4 mt-0.5 text-amber-600 shrink-0" />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-bold">{alert.title}</p>
+                          <p className="text-xs mt-0.5 opacity-90">{alert.message}</p>
+                        </div>
+                      </div>
+                      <div className="flex justify-end gap-2">
+                        {alert.id.startsWith('wallet-') ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAlertsOpen(false);
+                              handleOpenQuickAdd('income');
+                            }}
+                            className="min-h-[34px] px-3 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
+                          >
+                            + Add Money
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAlertsOpen(false);
+                              setActiveTab(alert.actionTab ?? 'budget');
+                            }}
+                            className={`min-h-[34px] px-3 py-1 rounded-xl text-white text-xs font-bold ${
+                              isDanger
+                                ? 'bg-rose-600 hover:bg-rose-700'
+                                : 'bg-amber-600 hover:bg-amber-700'
+                            }`}
+                          >
+                            Review Limits
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Quick Add / Edit Expense & Inward Money Modal */}
       <ExpenseForm
         open={formOpen}
@@ -1009,7 +1467,7 @@ export default function App() {
       {/* Toast Notifications */}
       <div
         aria-live="polite"
-        className="fixed top-16 md:top-6 right-4 z-50 flex flex-col gap-2 pointer-events-none"
+        className="fixed top-16 md:top-6 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-[calc(100vw-2rem)]"
       >
         {toasts.map((toast) => (
           <div

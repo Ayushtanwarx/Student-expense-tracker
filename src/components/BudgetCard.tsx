@@ -11,10 +11,10 @@ interface BudgetCardProps {
 }
 
 /**
- * Displays monthly budget progress bar with semantic threshold colors:
- * - Violet/Green below 75% (On track)
- * - Amber/Yellow at 75% to 99% (Nearing limit)
- * - Rose/Red at 100%+ (Over budget)
+ * Displays monthly budget progress bar with explicit 75% warning tick & 100% red limit line:
+ * - Violet below 75% (On track)
+ * - Amber at 75% to 99% (Nearing limit)
+ * - Red at 100%+ (Over budget)
  */
 export const BudgetCard: React.FC<BudgetCardProps> = ({
   spent,
@@ -31,18 +31,21 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
   const isWarning = safeLimit > 0 && rawPct >= 75 && rawPct < 100;
 
   let barColorClass = 'bg-gradient-to-r from-[#7C3AED] to-[#A855F7]';
-  let statusTextClass = 'text-violet-700 dark:text-violet-400';
+  let statusTextClass = 'text-violet-700';
+  let cardBorderClass = 'border-slate-200/80 bg-white';
   let statusLabel = 'On track';
   let StatusIcon = CheckCircle2;
 
   if (isExceeded) {
-    barColorClass = 'bg-rose-600 dark:bg-rose-500';
-    statusTextClass = 'text-rose-700 dark:text-rose-400';
+    barColorClass = 'bg-rose-600';
+    statusTextClass = 'text-rose-700';
+    cardBorderClass = 'border-rose-300 bg-rose-50/35';
     statusLabel = 'Over budget';
     StatusIcon = AlertCircle;
   } else if (isWarning) {
-    barColorClass = 'bg-amber-500 dark:bg-amber-400';
-    statusTextClass = 'text-amber-700 dark:text-amber-400';
+    barColorClass = 'bg-amber-500';
+    statusTextClass = 'text-amber-700';
+    cardBorderClass = 'border-amber-300 bg-amber-50/25';
     statusLabel = 'Nearing limit';
     StatusIcon = AlertTriangle;
   }
@@ -50,13 +53,13 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
   const remaining = safeLimit - spent;
 
   return (
-    <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5">
+    <div className={`rounded-3xl border p-5 shadow-sm transition-colors ${cardBorderClass}`}>
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div>
-          <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+          <h3 className="text-sm font-bold text-slate-900">
             Monthly Budget Progress
           </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+          <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
             {safeLimit > 0
               ? `${formatCurrency(spent, currencyCode)} of ${formatCurrency(safeLimit, currencyCode)} spent`
               : 'No monthly budget set yet'}
@@ -76,7 +79,7 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
             <button
               type="button"
               onClick={onEditBudget}
-              className="text-xs font-bold text-violet-600 dark:text-violet-400 hover:underline min-h-[32px] px-1"
+              className="text-xs font-bold text-violet-600 hover:underline min-h-[32px] px-1"
             >
               Adjust
             </button>
@@ -86,27 +89,47 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
 
       {safeLimit > 0 && (
         <>
-          <div
-            className="h-3.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"
-            role="progressbar"
-            aria-valuenow={Math.min(100, roundedPct)}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label="Monthly budget used"
-          >
+          {/* Progress Track with 75% Warning Tick & 100% Red Limit Line */}
+          <div className="relative pt-1 pb-1">
             <div
-              className={`h-full rounded-full transition-all duration-300 ${barColorClass}`}
-              style={{ width: `${clampedPct}%` }}
+              className="relative h-3.5 w-full rounded-full bg-slate-100 overflow-hidden"
+              role="progressbar"
+              aria-valuenow={Math.min(100, roundedPct)}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label="Monthly budget used"
+            >
+              <div
+                className={`h-full rounded-full transition-all duration-300 ${barColorClass}`}
+                style={{ width: `${clampedPct}%` }}
+              />
+            </div>
+
+            {/* 75% Warning Marker */}
+            <div
+              className="absolute top-0 bottom-0 w-0.5 bg-amber-400 pointer-events-none"
+              style={{ left: '75%' }}
+              title="75% warning threshold"
+            />
+            {/* 100% Red Limit Line */}
+            <div
+              className="absolute -top-0.5 -bottom-0.5 right-0 w-[3px] rounded-full bg-rose-600 pointer-events-none"
+              title="100% red budget limit line"
             />
           </div>
 
-          <div className="mt-2.5 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-            <span>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 tabular-nums">
+            <span className={isExceeded ? 'font-bold text-rose-700' : ''}>
               {remaining >= 0
                 ? `${formatCurrency(remaining, currencyCode)} remaining`
-                : `${formatCurrency(Math.abs(remaining), currencyCode)} over limit`}
+                : `${formatCurrency(Math.abs(remaining), currencyCode)} over red limit`}
             </span>
-            <span>Target: {formatCurrency(safeLimit, currencyCode)}</span>
+            <span className="flex items-center gap-2">
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600">
+                <span className="inline-block w-2 h-2 rounded-full bg-rose-600" />
+                Limit: {formatCurrency(safeLimit, currencyCode)}
+              </span>
+            </span>
           </div>
         </>
       )}

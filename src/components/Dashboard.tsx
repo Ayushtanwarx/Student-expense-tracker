@@ -1,8 +1,10 @@
 import {
+  AlertCircle,
   AlertTriangle,
   ArrowDownLeft,
   ArrowRight,
   ArrowUpRight,
+  Bell,
   Calendar,
   CalendarClock,
   ChevronRight,
@@ -11,11 +13,11 @@ import {
   Plus,
   Sparkles,
   Wallet,
-  X,
 } from 'lucide-react';
 import React from 'react';
 import { AVATAR_PRESETS, computeLevel } from '../constants/defaults';
 import {
+  AppAlert,
   AppTab,
   BudgetConfig,
   Category,
@@ -23,7 +25,6 @@ import {
   Expense,
   GamificationState,
   IncomeEntry,
-  RecurringExpense,
   UserProfile,
 } from '../types/expense';
 import {
@@ -47,11 +48,9 @@ interface DashboardProps {
   budget: BudgetConfig;
   gamification: GamificationState;
   currencyCode: CurrencyCode;
-  hasSampleData: boolean;
-  dueRecurringCount: number;
-  pendingRecurring: RecurringExpense[];
-  onClearSampleData: () => void;
-  onApplyDueRecurring: () => void;
+  alerts: AppAlert[];
+  activeFixedCount: number;
+  onOpenAlerts: () => void;
   onNavigate: (tab: AppTab) => void;
   onQuickAdd: (mode?: 'expense' | 'income') => void;
   onEditExpense: (expense: Expense) => void;
@@ -59,11 +58,13 @@ interface DashboardProps {
 }
 
 /**
- * StudentSpend Home Dashboard:
+ * StudentSpend Home Dashboard (Light Theme Only, Zero Demo Data):
  * - Purple gradient Wallet Balance hero card with "+ Add Money" button
- * - "Your Money" 4-card grid: Wallet Inward (+), Today's Spend, This Month Spend, Budget Left
+ * - Prominent Red/Amber Limit & Low-Wallet Alert Banners
+ * - "Your Money" 4-card grid: Wallet Inward (+), Spent (Month), Today's Spend, Budget Left
  * - Obsidian Streak & XP action bar
- * - Monthly budget progress bar, Doughnut & 7-day Bar charts, and Recent Activity
+ * - Monthly budget progress bar with 100% Red Limit Line
+ * - Doughnut & 7-day Bar charts + Recent Top-ups & Expenses
  */
 export const Dashboard: React.FC<DashboardProps> = ({
   profile,
@@ -73,10 +74,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
   budget,
   gamification,
   currencyCode,
-  hasSampleData,
-  dueRecurringCount,
-  onClearSampleData,
-  onApplyDueRecurring,
+  alerts,
+  activeFixedCount,
+  onOpenAlerts,
   onNavigate,
   onQuickAdd,
   onEditExpense,
@@ -116,24 +116,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
     .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt)
     .slice(0, 2);
 
-  const monthByCat = new Map<string, number>();
-  for (const e of monthExpenses) {
-    monthByCat.set(e.categoryId, (monthByCat.get(e.categoryId) ?? 0) + e.amount);
-  }
-  const categoryWarnings = categories
-    .map((cat) => {
-      const limit = budget.categoryLimits[cat.id] ?? 0;
-      const spent = monthByCat.get(cat.id) ?? 0;
-      if (limit <= 0) return null;
-      const pct = Math.round((spent / limit) * 100);
-      if (pct < 75) return null;
-      return { name: cat.name, pct };
-    })
-    .filter((item): item is NonNullable<typeof item> => item !== null);
-
-  const overallPct =
-    budget.monthlyLimit > 0 ? Math.round((monthTotal / budget.monthlyLimit) * 100) : 0;
-
   const initials =
     profile.name
       .trim()
@@ -144,6 +126,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const avatarPreset =
     AVATAR_PRESETS.find((a) => a.id === profile.avatarId) ?? AVATAR_PRESETS[0];
   const levelInfo = computeLevel(gamification.xp);
+
+  const primaryAlert = alerts.find((a) => a.severity === 'danger') ?? alerts[0];
+  const hasDangerAlert = alerts.some((a) => a.severity === 'danger');
 
   return (
     <div className="space-y-5">
@@ -179,7 +164,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             type="button"
             onClick={() => onNavigate('games')}
             className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/20 hover:bg-white/30 backdrop-blur-md text-xs font-bold text-white transition-colors shrink-0"
-            title="View streak, badges, and games"
+            title="View real streak, badges, and games"
           >
             <Flame className="w-4 h-4 text-amber-300" />
             <span className="tabular-nums">{gamification.currentStreak}d</span>
@@ -191,7 +176,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
           <p className="text-xs font-medium text-purple-100">
             Wallet Balance Left
           </p>
-          <p className="mt-1 text-3xl sm:text-4xl font-bold tracking-tight tabular-nums">
+          <p
+            className={`mt-1 text-3xl sm:text-4xl font-bold tracking-tight tabular-nums ${
+              walletBalance < 0 ? 'text-rose-200' : 'text-white'
+            }`}
+          >
             {formatCurrency(walletBalance, currencyCode)}
           </p>
           <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
@@ -210,85 +199,99 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </div>
       </div>
 
-      {/* Sample Data / Recurring / Budget Warning Banners */}
-      {hasSampleData && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-violet-50 border border-violet-200 px-4 py-3">
-          <div className="flex items-center gap-2.5 text-sm text-violet-900">
-            <Sparkles className="w-4 h-4 text-violet-600 shrink-0" />
-            <span>
-              Sample wallet money &amp; student expenses are loaded so you can explore right away.
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={onClearSampleData}
-            className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-violet-200 text-xs font-semibold text-violet-700 hover:bg-violet-50 transition-colors whitespace-nowrap"
-          >
-            <X className="w-3.5 h-3.5" />
-            Clear sample data
-          </button>
-        </div>
-      )}
-
-      {dueRecurringCount > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-sky-50 border border-sky-200 px-4 py-3">
-          <div className="flex items-center gap-2.5 text-sm text-sky-900">
-            <CalendarClock className="w-4 h-4 text-sky-600 shrink-0" />
-            <span>
-              {dueRecurringCount} recurring monthly {dueRecurringCount === 1 ? 'bill is' : 'bills are'} due.
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={onApplyDueRecurring}
-            className="min-h-[36px] px-3.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-xs font-semibold text-white transition-colors whitespace-nowrap"
-          >
-            Log for this month
-          </button>
-        </div>
-      )}
-
-      {(overallPct >= 75 || categoryWarnings.length > 0) && (
+      {/* Real-time Red / Amber Budget & Wallet Alerts */}
+      {primaryAlert && (
         <div
-          role="status"
+          role="alert"
           className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 ${
-            overallPct >= 100 || categoryWarnings.some((w) => w.pct >= 100)
-              ? 'bg-rose-50 border-rose-200 text-rose-900'
-              : 'bg-amber-50 border-amber-200 text-amber-900'
+            hasDangerAlert
+              ? 'bg-rose-50 border-rose-300 text-rose-900'
+              : 'bg-amber-50 border-amber-300 text-amber-900'
           }`}
         >
-          <div className="flex items-center gap-2.5 text-sm">
-            <AlertTriangle className="w-4 h-4 shrink-0" />
-            <span>
-              {overallPct >= 100
-                ? `Monthly budget exceeded (${overallPct}% used).`
-                : overallPct >= 75
-                ? `You have used ${overallPct}% of your monthly budget.`
-                : `${categoryWarnings[0].name} is at ${categoryWarnings[0].pct}% of its limit.`}
-            </span>
+          <div className="flex items-start gap-2.5 text-sm min-w-0">
+            {hasDangerAlert ? (
+              <AlertCircle className="w-4 h-4 mt-0.5 text-rose-600 shrink-0" />
+            ) : (
+              <AlertTriangle className="w-4 h-4 mt-0.5 text-amber-600 shrink-0" />
+            )}
+            <div className="min-w-0">
+              <p className="font-bold text-xs sm:text-sm">
+                {primaryAlert.title}
+                {alerts.length > 1 ? ` (+${alerts.length - 1} more alert)` : ''}
+              </p>
+              <p className="text-xs opacity-90">{primaryAlert.message}</p>
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('budget')}
-            className="text-xs font-bold underline hover:no-underline whitespace-nowrap"
-          >
-            Review limits
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onOpenAlerts}
+              className={`min-h-[34px] inline-flex items-center gap-1 px-3 py-1 rounded-xl text-xs font-bold transition-colors ${
+                hasDangerAlert
+                  ? 'bg-rose-600 text-white hover:bg-rose-700'
+                  : 'bg-amber-600 text-white hover:bg-amber-700'
+              }`}
+            >
+              <Bell className="w-3.5 h-3.5" />
+              View Alerts ({alerts.length})
+            </button>
+          </div>
         </div>
       )}
 
-      {/* "Your Money" 4-Card Summary Grid (Income/Inward + Expenses + Today + Budget Left) */}
+      {/* First-launch Empty Wallet Guide (no fake data) */}
+      {incomes.length === 0 && expenses.length === 0 && (
+        <div className="rounded-2xl bg-violet-50 border border-violet-200 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 text-sm text-violet-900">
+            <Wallet className="w-4 h-4 text-violet-600 shrink-0" />
+            <span>
+              Your wallet starts clean at {formatCurrency(0, currencyCode)}. Add pocket money or log your first spend!
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => onQuickAdd('income')}
+              className="min-h-[36px] px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold whitespace-nowrap"
+            >
+              + Add Money
+            </button>
+            <button
+              type="button"
+              onClick={() => onQuickAdd('expense')}
+              className="min-h-[36px] px-3 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold whitespace-nowrap"
+            >
+              + Log Spend
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* "Your Money" 4-Card Summary Grid */}
       <section className="rounded-3xl bg-white border border-slate-200/80 p-5 space-y-4 shadow-sm">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-bold text-slate-900">Your Money</h2>
-          <button
-            type="button"
-            onClick={() => onNavigate('insights')}
-            className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-slate-100 text-xs font-semibold text-slate-700 hover:bg-slate-200 transition-colors"
-          >
-            Details
-            <ChevronRight className="w-3.5 h-3.5" />
-          </button>
+          <div className="flex items-center gap-2">
+            {activeFixedCount > 0 && (
+              <button
+                type="button"
+                onClick={() => onNavigate('budget')}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-50 text-[11px] font-semibold text-sky-700 hover:bg-sky-100 transition-colors"
+              >
+                <CalendarClock className="w-3 h-3" />
+                {activeFixedCount} fixed
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onNavigate('insights')}
+              className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-slate-100 text-xs font-semibold text-slate-700 hover:bg-slate-200 transition-colors"
+            >
+              Details
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -356,7 +359,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </button>
       </section>
 
-      {/* Monthly Budget Progress Bar */}
+      {/* Monthly Budget Progress Bar with Red Limit Line */}
       <BudgetCard
         spent={monthTotal}
         limit={budget.monthlyLimit}

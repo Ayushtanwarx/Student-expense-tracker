@@ -2,7 +2,6 @@ import {
   Check,
   Download,
   Plus,
-  RotateCcw,
   Smartphone,
   Trash2,
   Upload,
@@ -25,36 +24,32 @@ interface SettingsPageProps {
   currencyCode: CurrencyCode;
   categories: Category[];
   expenses: Expense[];
-  hasSampleData: boolean;
   onUpdateProfile: (next: UserProfile) => void;
   onChangeCurrency: (code: CurrencyCode) => void;
   onAddCategory: (category: Omit<Category, 'id' | 'isCustom'>) => void;
   onDeleteCategory: (id: string) => void;
   onImportExpenses: (expenses: Expense[]) => void;
-  onClearSampleData: () => void;
   onRequestResetAll: () => void;
   onNotify: (text: string, type?: 'success' | 'info' | 'error') => void;
 }
 
 /**
- * Settings screen (Light theme default):
+ * Settings screen (Light theme only):
  * - Student Profile editor
  * - Currency selector
  * - Custom Category creator & manager
- * - CSV Export/Import, Clear Sample Data, Reset All Data, and PWA Install
+ * - CSV Export/Import, Reset All Data, and PWA Install
  */
 export const SettingsPage: React.FC<SettingsPageProps> = ({
   profile,
   currencyCode,
   categories,
   expenses,
-  hasSampleData,
   onUpdateProfile,
   onChangeCurrency,
   onAddCategory,
   onDeleteCategory,
   onImportExpenses,
-  onClearSampleData,
   onRequestResetAll,
   onNotify,
 }) => {
@@ -432,17 +427,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             <Upload className="w-4 h-4 text-sky-600" />
             Import CSV
           </button>
-
-          {hasSampleData && (
-            <button
-              type="button"
-              onClick={onClearSampleData}
-              className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-2xl border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
-            >
-              <RotateCcw className="w-4 h-4" />
-              Clear sample data
-            </button>
-          )}
 
           <button
             type="button"

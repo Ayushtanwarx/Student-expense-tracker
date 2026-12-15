@@ -5,13 +5,8 @@ import {
   CategoryIconKey,
   CurrencyCode,
   CurrencyConfig,
-  Expense,
   GamificationState,
-  IncomeEntry,
   IncomeSource,
-  RecurringExpense,
-  SavingsGoal,
-  SplitExpense,
 } from '../types/expense';
 
 export const INCOME_SOURCES: IncomeSource[] = [
@@ -81,22 +76,6 @@ export const AVATAR_PRESETS = [
   { id: 'berry', label: 'Berry', bg: 'from-fuchsia-500 to-pink-600' },
 ];
 
-export const DEFAULT_BUDGET: BudgetConfig = {
-  monthlyLimit: 12000,
-  categoryLimits: {
-    food: 3500,
-    transport: 1200,
-    entertainment: 1000,
-  },
-};
-
-export const DEFAULT_SAVINGS_GOAL: SavingsGoal = {
-  id: 'goal-laptop',
-  name: 'New Laptop',
-  targetAmount: 40000,
-  savedAmount: 14500,
-};
-
 export const EMPTY_BUDGET: BudgetConfig = {
   monthlyLimit: 10000,
   categoryLimits: {},
@@ -106,28 +85,28 @@ export const BADGE_DEFINITIONS: BadgeDefinition[] = [
   {
     id: 'first_step',
     title: 'First Step',
-    description: 'Log your very first expense',
+    description: 'Log your very first transaction',
     color: '#8B5CF6',
     xpReward: 30,
   },
   {
     id: 'streak_3',
     title: '3-Day Flame',
-    description: 'Maintain a 3-day logging streak',
+    description: 'Maintain a real 3-day streak',
     color: '#FB923C',
     xpReward: 75,
   },
   {
     id: 'streak_7',
     title: 'Week Warrior',
-    description: 'Reach a 7-day logging streak',
+    description: 'Reach a real 7-day streak',
     color: '#EC4899',
     xpReward: 150,
   },
   {
     id: 'budget_guardian',
     title: 'Budget Guardian',
-    description: 'Keep monthly spend under 75% of budget',
+    description: 'Log 3+ expenses & stay under 75% budget',
     color: '#22C55E',
     xpReward: 80,
   },
@@ -266,7 +245,11 @@ export function computeLevel(xp: number): {
   for (let i = 0; i < levels.length; i++) {
     if (xp >= levels[i].minXp) {
       active = levels[i];
-      next = levels[i + 1] ?? { level: levels[i].level + 1, title: 'Legend', minXp: levels[i].minXp + 400 };
+      next = levels[i + 1] ?? {
+        level: levels[i].level + 1,
+        title: 'Legend',
+        minXp: levels[i].minXp + 400,
+      };
     }
   }
 
@@ -282,33 +265,6 @@ export function computeLevel(xp: number): {
   };
 }
 
-function toLocalISODate(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
-function daysAgo(n: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() - n);
-  return toLocalISODate(d);
-}
-
-export function createInitialGamification(): GamificationState {
-  return {
-    xp: 165,
-    currentStreak: 3,
-    longestStreak: 5,
-    lastActiveDate: daysAgo(0),
-    unlockedBadges: ['first_step', 'streak_3'],
-    dailyChallenge: null,
-    quizHighScore: 0,
-    arcadeHighScore: 0,
-    spinsCount: 0,
-  };
-}
-
 export function createEmptyGamification(): GamificationState {
   return {
     xp: 0,
@@ -321,136 +277,4 @@ export function createEmptyGamification(): GamificationState {
     arcadeHighScore: 0,
     spinsCount: 0,
   };
-}
-
-function sameMonthOrClamp(day: number, monthsBack = 0): string {
-  const now = new Date();
-  const target = new Date(now.getFullYear(), now.getMonth() - monthsBack, 1);
-  const maxDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
-  target.setDate(Math.min(day, maxDay));
-  if (monthsBack === 0 && target > now) {
-    return toLocalISODate(now);
-  }
-  return toLocalISODate(target);
-}
-
-export function createSampleExpenses(): Expense[] {
-  const now = Date.now();
-  const list: Omit<Expense, 'id' | 'createdAt'>[] = [
-    { amount: 85, categoryId: 'food', date: daysAgo(0), note: 'Canteen masala dosa & chai', paymentMethod: 'UPI' },
-    { amount: 40, categoryId: 'transport', date: daysAgo(0), note: 'Metro to campus', paymentMethod: 'UPI' },
-    { amount: 220, categoryId: 'books', date: daysAgo(1), note: 'Lab manual & spiral notebooks', paymentMethod: 'Cash' },
-    { amount: 145, categoryId: 'food', date: daysAgo(1), note: 'Evening mess snacks & fruit juice', paymentMethod: 'UPI' },
-    { amount: 65, categoryId: 'transport', date: daysAgo(2), note: 'Shared auto with classmates', paymentMethod: 'Cash' },
-    { amount: 349, categoryId: 'recharge', date: daysAgo(2), note: 'Monthly mobile data pack', paymentMethod: 'UPI' },
-    { amount: 280, categoryId: 'entertainment', date: daysAgo(3), note: 'Weekend movie ticket', paymentMethod: 'Card' },
-    { amount: 180, categoryId: 'food', date: daysAgo(3), note: 'Cold coffee & sandwich', paymentMethod: 'UPI' },
-    { amount: 420, categoryId: 'health', date: daysAgo(4), note: 'Pharmacy vitamins & cold meds', paymentMethod: 'Card' },
-    { amount: 110, categoryId: 'food', date: daysAgo(4), note: 'Hostel night canteen Maggi', paymentMethod: 'UPI' },
-    { amount: 590, categoryId: 'shopping', date: daysAgo(5), note: 'USB-C cable & desk organizer', paymentMethod: 'Card' },
-    { amount: 95, categoryId: 'transport', date: daysAgo(6), note: 'Bus pass top-up', paymentMethod: 'Cash' },
-    { amount: 4500, categoryId: 'rent', date: sameMonthOrClamp(2, 0), note: 'Hostel / PG monthly rent share', paymentMethod: 'UPI' },
-    { amount: 650, categoryId: 'food', date: sameMonthOrClamp(5, 0), note: 'Weekly tiffin & groceries', paymentMethod: 'UPI' },
-    { amount: 480, categoryId: 'books', date: sameMonthOrClamp(7, 0), note: 'Used Engineering Mathematics textbook', paymentMethod: 'Cash' },
-    { amount: 4500, categoryId: 'rent', date: sameMonthOrClamp(2, 1), note: 'Hostel / PG monthly rent share', paymentMethod: 'UPI' },
-    { amount: 1950, categoryId: 'food', date: sameMonthOrClamp(9, 1), note: 'Mess bill & campus cafes', paymentMethod: 'UPI' },
-    { amount: 640, categoryId: 'transport', date: sameMonthOrClamp(12, 1), note: 'Monthly metro & bus commute', paymentMethod: 'Cash' },
-    { amount: 349, categoryId: 'recharge', date: sameMonthOrClamp(15, 1), note: 'Mobile data recharge', paymentMethod: 'UPI' },
-    { amount: 750, categoryId: 'entertainment', date: sameMonthOrClamp(19, 1), note: 'College fest pass & outing', paymentMethod: 'Card' },
-    { amount: 520, categoryId: 'books', date: sameMonthOrClamp(22, 1), note: 'Printouts & project binding', paymentMethod: 'Cash' },
-  ];
-
-  return list.map((item, idx) => ({
-    ...item,
-    id: `sample-exp-${idx + 1}`,
-    createdAt: now - idx * 3600_000,
-  }));
-}
-
-export function createSampleRecurring(): RecurringExpense[] {
-  const now = new Date();
-  const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-  return [
-    {
-      id: 'rec-rent',
-      title: 'PG / Hostel Rent',
-      amount: 4500,
-      categoryId: 'rent',
-      paymentMethod: 'UPI',
-      dayOfMonth: 2,
-      lastAppliedMonth: currentMonth,
-      active: true,
-    },
-    {
-      id: 'rec-wifi',
-      title: 'Room Wi-Fi Share',
-      amount: 399,
-      categoryId: 'recharge',
-      paymentMethod: 'UPI',
-      dayOfMonth: 10,
-      lastAppliedMonth: undefined,
-      active: true,
-    },
-  ];
-}
-
-export function createSampleSplits(): SplitExpense[] {
-  return [
-    {
-      id: 'split-1',
-      title: 'Friday Pizza & Drinks Night',
-      totalAmount: 960,
-      myShare: 320,
-      date: daysAgo(2),
-      categoryId: 'food',
-      participants: [
-        { name: 'Rohan', share: 320, settled: false },
-        { name: 'Meera', share: 320, settled: true },
-      ],
-      createdAt: Date.now() - 172800_000,
-    },
-    {
-      id: 'split-2',
-      title: 'Room Electricity Bill',
-      totalAmount: 1400,
-      myShare: 700,
-      date: daysAgo(5),
-      categoryId: 'rent',
-      participants: [{ name: 'Kabir', share: 700, settled: false }],
-      createdAt: Date.now() - 432000_000,
-    },
-  ];
-}
-
-export function createSampleIncomes(): IncomeEntry[] {
-  const now = Date.now();
-  return [
-    {
-      id: 'sample-inc-1',
-      amount: 10000,
-      source: 'Parents',
-      date: sameMonthOrClamp(1, 0),
-      note: 'Monthly pocket money from parents',
-      paymentMethod: 'UPI',
-      createdAt: now - 1000,
-    },
-    {
-      id: 'sample-inc-2',
-      amount: 1500,
-      source: 'Part-time',
-      date: daysAgo(3),
-      note: 'Weekend coding tutoring',
-      paymentMethod: 'UPI',
-      createdAt: now - 2000,
-    },
-    {
-      id: 'sample-inc-3',
-      amount: 8000,
-      source: 'Parents',
-      date: sameMonthOrClamp(1, 1),
-      note: 'Last month allowance from home',
-      paymentMethod: 'UPI',
-      createdAt: now - 3000,
-    },
-  ];
 }

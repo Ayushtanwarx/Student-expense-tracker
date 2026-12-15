@@ -1,4 +1,5 @@
 import {
+  AlertCircle,
   AlertTriangle,
   CalendarClock,
   Check,
@@ -13,12 +14,13 @@ import {
   Category,
   CurrencyCode,
   Expense,
+  FixedFrequency,
   PaymentMethod,
   RecurringExpense,
   SavingsGoal,
 } from '../types/expense';
 import { CategoryIcon } from '../utils/categoryIcons';
-import { formatCurrency, getMonthKey } from '../utils/formatters';
+import { formatCurrency, formatShortDate, getMonthKey, getTodayISO } from '../utils/formatters';
 import { BudgetCard } from './BudgetCard';
 
 interface BudgetPageProps {
@@ -33,11 +35,16 @@ interface BudgetPageProps {
   onAddRecurring: (item: Omit<RecurringExpense, 'id'>) => void;
   onToggleRecurring: (id: string) => void;
   onDeleteRecurring: (id: string) => void;
-  onApplyDueRecurring: () => void;
 }
 
+const FREQUENCY_LABELS: Record<FixedFrequency, string> = {
+  daily: 'Daily',
+  monthly: 'Monthly',
+  yearly: 'Yearly',
+};
+
 /**
- * Circular SVG Progress Ring matching Screen 3 ("My Plan") of the reference UI.
+ * Circular SVG Progress Ring for category limits.
  */
 const CircularProgressRing: React.FC<{
   percent: number;
@@ -58,7 +65,7 @@ const CircularProgressRing: React.FC<{
           fill="none"
           stroke="currentColor"
           strokeWidth="4"
-          className="text-slate-100 dark:text-slate-800"
+          className="text-slate-100"
         />
         <circle
           cx="22"
@@ -72,7 +79,7 @@ const CircularProgressRing: React.FC<{
           strokeDashoffset={offset}
         />
       </svg>
-      <span className="absolute text-[10px] font-bold tabular-nums text-slate-800 dark:text-slate-200">
+      <span className="absolute text-[10px] font-bold tabular-nums text-slate-800">
         {percent}%
       </span>
     </div>
@@ -80,7 +87,11 @@ const CircularProgressRing: React.FC<{
 };
 
 /**
- * Budget, Category Limits with circular progress rings, Savings Goal, and Recurring Expenses page.
+ * My Plan page (Light theme only):
+ * - Savings Goal tracker (starts empty until user creates one)
+ * - Monthly Overall Budget with Red Limit Line
+ * - Category Budgets with red limit indicators & circular progress rings
+ * - Fixed Auto-Cut Expenses (Daily / Monthly / Yearly)
  */
 export const BudgetPage: React.FC<BudgetPageProps> = ({
   expenses,
@@ -94,14 +105,18 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
   onAddRecurring,
   onToggleRecurring,
   onDeleteRecurring,
-  onApplyDueRecurring,
 }) => {
   const symbol = CURRENCIES[currencyCode]?.symbol ?? '₹';
+  const todayISO = getTodayISO();
   const currentMonthKey = getMonthKey();
+  const currentYearKey = todayISO.slice(0, 4);
+
   const monthExpenses = expenses.filter((e) => e.date.startsWith(currentMonthKey));
   const monthTotal = monthExpenses.reduce((sum, e) => sum + e.amount, 0);
 
-  const [monthlyInput, setMonthlyInput] = useState(String(budget.monthlyLimit || ''));
+  const [monthlyInput, setMonthlyInput] = useState(
+    budget.monthlyLimit > 0 ? String(budget.monthlyLimit) : ''
+  );
   const [budgetSavedFeedback, setBudgetSavedFeedback] = useState(false);
 
   const [editingCatLimits, setEditingCatLimits] = useState<Record<string, string>>(() => {
@@ -112,12 +127,12 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
     return map;
   });
 
-  const [goalName, setGoalName] = useState(savingsGoal?.name ?? 'New Laptop');
+  const [goalName, setGoalName] = useState(savingsGoal?.name ?? '');
   const [goalTarget, setGoalTarget] = useState(
-    savingsGoal ? String(savingsGoal.targetAmount) : '40000'
+    savingsGoal ? String(savingsGoal.targetAmount) : ''
   );
   const [goalSaved, setGoalSaved] = useState(
-    savingsGoal ? String(savingsGoal.savedAmount) : '0'
+    savingsGoal ? String(savingsGoal.savedAmount) : ''
   );
   const [showGoalEditor, setShowGoalEditor] = useState(!savingsGoal);
 
@@ -126,7 +141,8 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
   const [recAmount, setRecAmount] = useState('');
   const [recCategoryId, setRecCategoryId] = useState(categories[0]?.id ?? 'rent');
   const [recMethod, setRecMethod] = useState<PaymentMethod>('UPI');
-  const [recDay, setRecDay] = useState('1');
+  const [recFrequency, setRecFrequency] = useState<FixedFrequency>('monthly');
+  const [recStartDate, setRecStartDate] = useState(todayISO);
 
   const monthByCat = new Map<string, number>();
   for (const e of monthExpenses) {
@@ -143,6 +159,8 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
       return { cat, limit, spent, pct };
     })
     .filter((x): x is NonNullable<typeof x> => x !== null);
+
+  const hasRedAlert = limitAlerts.some((a) => a.pct >= 100);
 
   const handleSaveMonthlyBudget = (e: React.FormEvent) => {
     e.preventDefault();
@@ -173,10 +191,10 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
   const handleSaveGoal = (e: React.FormEvent) => {
     e.preventDefault();
     const target = Number(goalTarget);
-    const saved = Number(goalSaved) || 0;
+    const saved = goalSaved.trim() ? Number(goalSaved) : 0;
     if (!goalName.trim() || !Number.isFinite(target) || target <= 0) return;
     onUpdateSavingsGoal({
-      id: savingsGoal?.id ?? 'goal-primary',
+      id: savingsGoal?.id ?? `goal-${Date.now()}`,
       name: goalName.trim(),
       targetAmount: Math.round(target),
       savedAmount: Math.max(0, Math.round(saved)),
@@ -197,24 +215,22 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
   const handleAddRecurring = (e: React.FormEvent) => {
     e.preventDefault();
     const amt = Number(recAmount);
-    const day = Math.min(28, Math.max(1, Number(recDay) || 1));
     if (!recTitle.trim() || !Number.isFinite(amt) || amt <= 0) return;
     onAddRecurring({
       title: recTitle.trim(),
       amount: Math.round(amt * 100) / 100,
       categoryId: recCategoryId,
       paymentMethod: recMethod,
-      dayOfMonth: day,
+      frequency: recFrequency,
+      startDate: recStartDate || todayISO,
       active: true,
     });
     setRecTitle('');
     setRecAmount('');
+    setRecFrequency('monthly');
+    setRecStartDate(todayISO);
     setShowRecForm(false);
   };
-
-  const dueCount = recurring.filter(
-    (r) => r.active && r.lastAppliedMonth !== currentMonthKey
-  ).length;
 
   const goalPct =
     savingsGoal && savingsGoal.targetAmount > 0
@@ -229,12 +245,22 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
       {limitAlerts.length > 0 && (
         <div
           role="status"
-          className="rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/70 px-4 py-3 flex items-start gap-3 text-sm text-amber-900 dark:text-amber-200"
+          className={`rounded-2xl border px-4 py-3 flex items-start gap-3 text-sm ${
+            hasRedAlert
+              ? 'bg-rose-50 border-rose-300 text-rose-900'
+              : 'bg-amber-50 border-amber-300 text-amber-900'
+          }`}
         >
-          <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+          {hasRedAlert ? (
+            <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-rose-600" />
+          ) : (
+            <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-amber-600" />
+          )}
           <div>
-            <p className="font-bold">Category budget alerts</p>
-            <p className="text-xs mt-0.5">
+            <p className="font-bold">
+              {hasRedAlert ? 'Category red limit exceeded!' : 'Category budget reminder'}
+            </p>
+            <p className="text-xs mt-0.5 tabular-nums">
               {limitAlerts
                 .map(
                   (a) =>
@@ -246,20 +272,16 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
         </div>
       )}
 
-      {/* Savings Goal Card (matching Screen 3 "Goals") */}
-      <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6">
+      {/* Savings Goal Card */}
+      <div className="rounded-3xl bg-white border border-slate-200/80 p-5 sm:p-6 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-orange-100 dark:bg-orange-950/60 text-orange-600 dark:text-orange-400 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center">
               <Target className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                Savings Goal
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Your target milestone
-              </p>
+              <h3 className="text-base font-bold text-slate-900">Savings Goal</h3>
+              <p className="text-xs text-slate-500">Set a personal saving target</p>
             </div>
           </div>
 
@@ -267,8 +289,13 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setShowGoalEditor(true)}
-                className="min-h-[36px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                onClick={() => {
+                  setGoalName(savingsGoal.name);
+                  setGoalTarget(String(savingsGoal.targetAmount));
+                  setGoalSaved(String(savingsGoal.savedAmount));
+                  setShowGoalEditor(true);
+                }}
+                className="min-h-[36px] px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
                 Edit goal
               </button>
@@ -276,9 +303,12 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
                 type="button"
                 onClick={() => {
                   onUpdateSavingsGoal(null);
+                  setGoalName('');
+                  setGoalTarget('');
+                  setGoalSaved('');
                   setShowGoalEditor(true);
                 }}
-                className="min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                className="min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50"
               >
                 Remove
               </button>
@@ -290,37 +320,35 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
           <div className="space-y-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <div>
-                <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">
-                  {savingsGoal.name}
-                </p>
-                <p className="text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-100 mt-0.5">
+                <p className="text-sm font-semibold text-slate-500">{savingsGoal.name}</p>
+                <p className="text-2xl font-bold tabular-nums text-slate-900 mt-0.5">
                   {formatCurrency(savingsGoal.savedAmount, currencyCode)}{' '}
                   <span className="text-sm font-medium text-slate-400">
                     Out of {formatCurrency(savingsGoal.targetAmount, currencyCode)}
                   </span>
                 </p>
               </div>
-              <span className="text-sm font-bold tabular-nums text-orange-600 dark:text-orange-400">
+              <span className="text-sm font-bold tabular-nums text-orange-600">
                 {goalPct}% saved
               </span>
             </div>
 
-            <div className="h-3.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+            <div className="h-3.5 w-full rounded-full bg-slate-100 overflow-hidden">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-[#FB923C] to-[#F97316] transition-all duration-300"
                 style={{ width: `${goalPct}%` }}
               />
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 tabular-nums">
               <span>Your Progress</span>
-              <span className="font-semibold text-slate-700 dark:text-slate-200">
+              <span className="font-semibold text-slate-700">
                 {formatCurrency(goalRemaining, currencyCode)} Left
               </span>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 pt-1">
-              <span className="text-xs font-medium text-slate-500 dark:text-slate-400 mr-1">
+              <span className="text-xs font-medium text-slate-500 mr-1">
                 Quick deposit:
               </span>
               {[100, 500, 1000].map((amt) => (
@@ -328,7 +356,7 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
                   key={amt}
                   type="button"
                   onClick={() => handleQuickAddSavings(amt)}
-                  className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-violet-50 dark:bg-violet-950/50 text-violet-700 dark:text-violet-300 text-xs font-bold hover:bg-violet-100 dark:hover:bg-violet-900/60 transition-colors tabular-nums"
+                  className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-violet-50 text-violet-700 text-xs font-bold hover:bg-violet-100 transition-colors tabular-nums"
                 >
                   +{formatCurrency(amt, currencyCode)}
                 </button>
@@ -338,7 +366,7 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
         ) : (
           <form onSubmit={handleSaveGoal} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
+              <label className="block text-xs font-medium text-slate-500 mb-1">
                 Goal Name
               </label>
               <input
@@ -347,32 +375,36 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
                 placeholder="e.g., New Laptop"
                 value={goalName}
                 onChange={(e) => setGoalName(e.target.value)}
-                className="w-full min-h-[44px] rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
+                className="w-full min-h-[44px] rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
+              <label className="block text-xs font-medium text-slate-500 mb-1">
                 Target ({symbol})
               </label>
               <input
                 type="number"
                 required
+                step="any"
                 min="1"
+                placeholder="e.g., 40000"
                 value={goalTarget}
                 onChange={(e) => setGoalTarget(e.target.value)}
-                className="w-full min-h-[44px] rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-3 py-2 text-sm tabular-nums text-slate-900 dark:text-slate-100"
+                className="w-full min-h-[44px] rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm tabular-nums text-slate-900 placeholder:text-slate-400"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
+              <label className="block text-xs font-medium text-slate-500 mb-1">
                 Saved So Far ({symbol})
               </label>
               <input
                 type="number"
+                step="any"
                 min="0"
+                placeholder="0"
                 value={goalSaved}
                 onChange={(e) => setGoalSaved(e.target.value)}
-                className="w-full min-h-[44px] rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-3 py-2 text-sm tabular-nums text-slate-900 dark:text-slate-100"
+                className="w-full min-h-[44px] rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm tabular-nums text-slate-900 placeholder:text-slate-400"
               />
             </div>
             <div className="sm:col-span-3 flex items-center justify-end gap-2 pt-1">
@@ -380,7 +412,7 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowGoalEditor(false)}
-                  className="min-h-[40px] px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300"
+                  className="min-h-[40px] px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700"
                 >
                   Cancel
                 </button>
@@ -408,17 +440,17 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
 
         <form
           onSubmit={handleSaveMonthlyBudget}
-          className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 flex flex-col justify-between"
+          className="rounded-3xl bg-white border border-slate-200/80 p-5 flex flex-col justify-between shadow-sm"
         >
           <div>
             <label
               htmlFor="monthly-budget-input"
-              className="block text-sm font-bold text-slate-900 dark:text-slate-100"
+              className="block text-sm font-bold text-slate-900"
             >
               Monthly Budget Cap
             </label>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Target spending limit per month
+            <p className="text-xs text-slate-500 mt-0.5">
+              Sets your 100% red limit line &amp; 75% warning
             </p>
             <div className="relative mt-3">
               <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-violet-600">
@@ -430,9 +462,10 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
                 inputMode="decimal"
                 min="0"
                 step="any"
+                placeholder="e.g., 20000"
                 value={monthlyInput}
                 onChange={(e) => setMonthlyInput(e.target.value)}
-                className="w-full min-h-[44px] rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 pl-8 pr-3 py-2 text-base font-bold tabular-nums text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                className="w-full min-h-[44px] rounded-2xl border border-slate-200 bg-slate-50 pl-8 pr-3 py-2 text-base font-bold tabular-nums text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500"
               />
             </div>
           </div>
@@ -453,14 +486,12 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
         </form>
       </div>
 
-      {/* Category Budgets with Circular Progress Rings (Screen 3 style) */}
-      <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6">
+      {/* Category Budgets with Red Limit Lines & Circular Progress Rings */}
+      <div className="rounded-3xl bg-white border border-slate-200/80 p-5 sm:p-6 shadow-sm">
         <div className="mb-4">
-          <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-            Category Budgets
-          </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Set optional monthly caps per category
+          <h3 className="text-base font-bold text-slate-900">Category Limits</h3>
+          <p className="text-xs text-slate-500">
+            Optional monthly spending caps with red limit alerts per category
           </p>
         </div>
 
@@ -469,13 +500,20 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
             const spent = monthByCat.get(cat.id) ?? 0;
             const activeLimit = budget.categoryLimits[cat.id] ?? 0;
             const pct = activeLimit > 0 ? Math.round((spent / activeLimit) * 100) : 0;
-            const ringColor =
-              pct >= 100 ? '#E11D48' : pct >= 75 ? '#F59E0B' : cat.color;
+            const isOver = activeLimit > 0 && pct >= 100;
+            const isNear = activeLimit > 0 && pct >= 75 && pct < 100;
+            const ringColor = isOver ? '#E11D48' : isNear ? '#F59E0B' : cat.color;
 
             return (
               <div
                 key={cat.id}
-                className="rounded-2xl bg-[#F8F9FC] dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 p-4 flex items-center justify-between gap-3"
+                className={`rounded-2xl border p-4 flex items-center justify-between gap-3 transition-colors ${
+                  isOver
+                    ? 'bg-rose-50/40 border-rose-300'
+                    : isNear
+                    ? 'bg-amber-50/30 border-amber-300'
+                    : 'bg-[#F8F9FC] border-slate-100'
+                }`}
               >
                 <div className="flex items-center gap-3 min-w-0 flex-1">
                   <span
@@ -485,19 +523,35 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
                     <CategoryIcon icon={cat.icon} className="w-4 h-4" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
-                      {cat.name}
-                    </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums truncate">
+                    <p className="text-sm font-bold text-slate-900 truncate">{cat.name}</p>
+                    <p className="text-xs text-slate-500 tabular-nums truncate">
                       {formatCurrency(spent, currencyCode)}
                       {activeLimit > 0
                         ? ` of ${formatCurrency(activeLimit, currencyCode)}`
                         : ' spent'}
                     </p>
+
+                    {activeLimit > 0 && (
+                      <div className="relative mt-1.5 h-1.5 w-full rounded-full bg-slate-200/80 overflow-visible">
+                        <div
+                          className="h-full rounded-full transition-all"
+                          style={{
+                            width: `${Math.min(100, pct)}%`,
+                            backgroundColor: ringColor,
+                          }}
+                        />
+                        <div
+                          className="absolute -top-0.5 -bottom-0.5 right-0 w-[2px] bg-rose-600 rounded-full"
+                          title="Red limit line"
+                        />
+                      </div>
+                    )}
+
                     <div className="mt-2 flex items-center gap-1.5">
                       <input
                         type="number"
                         min="0"
+                        step="any"
                         placeholder="Limit"
                         aria-label={`${cat.name} monthly limit`}
                         value={editingCatLimits[cat.id] ?? ''}
@@ -508,12 +562,12 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
                           }))
                         }
                         onBlur={() => handleCategoryLimitSave(cat.id)}
-                        className="w-24 min-h-[34px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-xs font-semibold tabular-nums text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                        className="w-24 min-h-[34px] rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold tabular-nums text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500"
                       />
                       <button
                         type="button"
                         onClick={() => handleCategoryLimitSave(cat.id)}
-                        className="min-h-[34px] px-2.5 py-1 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100"
+                        className="min-h-[34px] px-2.5 py-1 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100"
                       >
                         Set
                       </button>
@@ -521,143 +575,209 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
                   </div>
                 </div>
 
-                {activeLimit > 0 && (
-                  <CircularProgressRing percent={pct} color={ringColor} />
-                )}
+                {activeLimit > 0 && <CircularProgressRing percent={pct} color={ringColor} />}
               </div>
             );
           })}
         </div>
       </div>
 
-      {/* Recurring Expenses Manager */}
-      <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6">
+      {/* Fixed Auto-Cut Expenses (Daily / Monthly / Yearly) */}
+      <div className="rounded-3xl bg-white border border-slate-200/80 p-5 sm:p-6 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-sky-100 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center">
               <CalendarClock className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                Recurring Monthly Bills
+              <h3 className="text-base font-bold text-slate-900">
+                Fixed Auto-Cut Expenses
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Hostel rent, Wi-Fi, mess fees, and subscriptions
+              <p className="text-xs text-slate-500">
+                Set daily, monthly, or yearly expenses to deduct automatically from your wallet
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            {dueCount > 0 && (
-              <button
-                type="button"
-                onClick={onApplyDueRecurring}
-                className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold"
-              >
-                Log {dueCount} due
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setShowRecForm((v) => !v)}
-              className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
-            >
-              <Plus className="w-4 h-4" />
-              Add recurring
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setShowRecForm((v) => !v)}
+            className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-xs font-bold text-white transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            {showRecForm ? 'Close' : 'Fix an expense'}
+          </button>
         </div>
 
         {showRecForm && (
           <form
             onSubmit={handleAddRecurring}
-            className="mb-4 p-4 rounded-2xl bg-[#F8F9FC] dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"
+            className="mb-5 p-4 rounded-2xl bg-[#F8F9FC] border border-slate-200 space-y-3"
           >
-            <input
-              type="text"
-              required
-              placeholder="Title (e.g., Hostel Rent)"
-              value={recTitle}
-              onChange={(e) => setRecTitle(e.target.value)}
-              className="min-h-[42px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm text-slate-900 dark:text-slate-100"
-            />
-            <input
-              type="number"
-              required
-              min="1"
-              placeholder={`Amount (${symbol})`}
-              value={recAmount}
-              onChange={(e) => setRecAmount(e.target.value)}
-              className="min-h-[42px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm tabular-nums text-slate-900 dark:text-slate-100"
-            />
-            <select
-              value={recCategoryId}
-              onChange={(e) => setRecCategoryId(e.target.value)}
-              className="min-h-[42px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm text-slate-900 dark:text-slate-100"
-            >
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-            <select
-              value={recMethod}
-              onChange={(e) => setRecMethod(e.target.value as PaymentMethod)}
-              className="min-h-[42px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm text-slate-900 dark:text-slate-100"
-            >
-              {PAYMENT_METHODS.map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
-            <div className="flex gap-2">
-              <input
-                type="number"
-                min="1"
-                max="28"
-                title="Day of month (1-28)"
-                value={recDay}
-                onChange={(e) => setRecDay(e.target.value)}
-                className="w-16 min-h-[42px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-sm tabular-nums text-slate-900 dark:text-slate-100"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                  Expense Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g., Mess Fee, Bus Pass, Tuition"
+                  value={recTitle}
+                  onChange={(e) => setRecTitle(e.target.value)}
+                  className="w-full min-h-[42px] rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                  Amount ({symbol}) *
+                </label>
+                <input
+                  type="number"
+                  required
+                  step="any"
+                  min="0.01"
+                  placeholder="e.g., 500"
+                  value={recAmount}
+                  onChange={(e) => setRecAmount(e.target.value)}
+                  className="w-full min-h-[42px] rounded-xl border border-slate-200 bg-white px-3 text-sm tabular-nums text-slate-900"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                  Category
+                </label>
+                <select
+                  value={recCategoryId}
+                  onChange={(e) => setRecCategoryId(e.target.value)}
+                  className="w-full min-h-[42px] rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900"
+                >
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                  Payment Method
+                </label>
+                <select
+                  value={recMethod}
+                  onChange={(e) => setRecMethod(e.target.value as PaymentMethod)}
+                  className="w-full min-h-[42px] rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900"
+                >
+                  {PAYMENT_METHODS.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+              <div>
+                <span className="block text-[11px] font-semibold text-slate-500 mb-1">
+                  Deduction Cycle
+                </span>
+                <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-200/70">
+                  {(['daily', 'monthly', 'yearly'] as FixedFrequency[]).map((freq) => (
+                    <button
+                      key={freq}
+                      type="button"
+                      onClick={() => setRecFrequency(freq)}
+                      className={`min-h-[36px] rounded-lg text-xs font-bold transition-all ${
+                        recFrequency === freq
+                          ? 'bg-white text-violet-700 shadow-sm'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {FREQUENCY_LABELS[freq]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                  Start Date
+                </label>
+                <input
+                  type="date"
+                  value={recStartDate}
+                  onChange={(e) => setRecStartDate(e.target.value)}
+                  className="w-full min-h-[42px] rounded-xl border border-slate-200 bg-white px-3 text-sm tabular-nums text-slate-900"
+                />
+              </div>
+
               <button
                 type="submit"
-                className="flex-1 min-h-[42px] rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold"
+                className="min-h-[44px] rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold px-4"
               >
-                Save
+                Save &amp; Enable Auto-Cut
               </button>
             </div>
           </form>
         )}
 
         {recurring.length === 0 ? (
-          <p className="text-sm text-slate-500 dark:text-slate-400 py-4 text-center">
-            No recurring expenses added yet.
+          <p className="text-sm text-slate-500 py-5 text-center">
+            No fixed expenses scheduled yet. Add daily, monthly, or yearly expenses like hostel rent, mess fees, or annual passes to cut them automatically.
           </p>
         ) : (
-          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+          <div className="divide-y divide-slate-100">
             {recurring.map((item) => {
               const cat = categories.find((c) => c.id === item.categoryId);
-              const isAppliedThisMonth = item.lastAppliedMonth === currentMonthKey;
+              const freq = item.frequency ?? 'monthly';
+              const isAppliedCurrent =
+                (freq === 'daily' && item.lastAppliedPeriod === todayISO) ||
+                (freq === 'monthly' && item.lastAppliedPeriod === currentMonthKey) ||
+                (freq === 'yearly' && item.lastAppliedPeriod === currentYearKey);
+
+              const statusText = !item.active
+                ? 'Paused'
+                : isAppliedCurrent
+                ? freq === 'daily'
+                  ? 'Deducted today'
+                  : freq === 'monthly'
+                  ? 'Deducted this month'
+                  : 'Deducted this year'
+                : `Starts ${formatShortDate(item.startDate || todayISO)}`;
+
               return (
                 <div
                   key={item.id}
                   className="py-3 flex flex-wrap items-center justify-between gap-3"
                 >
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
-                      {item.title}
-                    </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      {cat?.name ?? 'Other'} · {item.paymentMethod} · Day {item.dayOfMonth} ·{' '}
-                      {isAppliedThisMonth ? 'Logged this month' : 'Pending this month'}
-                    </p>
+                  <div className="flex items-center gap-3 min-w-0">
+                    {cat && (
+                      <span
+                        className="w-9 h-9 rounded-xl flex items-center justify-center text-white shrink-0"
+                        style={{ backgroundColor: cat.color }}
+                      >
+                        <CategoryIcon icon={cat.icon} className="w-4 h-4" />
+                      </span>
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-slate-900 truncate">
+                        {item.title}
+                      </p>
+                      <p className="text-xs text-slate-500 truncate">
+                        {FREQUENCY_LABELS[freq]} · {cat?.name ?? 'Other'} · {item.paymentMethod} ·{' '}
+                        <span className={isAppliedCurrent ? 'text-emerald-600 font-semibold' : ''}>
+                          {statusText}
+                        </span>
+                      </p>
+                    </div>
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold tabular-nums text-slate-900 dark:text-slate-100">
+                    <span className="text-sm font-bold tabular-nums text-slate-900">
                       {formatCurrency(item.amount, currencyCode)}
                     </span>
                     <button
@@ -665,8 +785,8 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
                       onClick={() => onToggleRecurring(item.id)}
                       className={`min-h-[34px] px-2.5 py-1 rounded-xl text-xs font-semibold ${
                         item.active
-                          ? 'bg-violet-50 dark:bg-violet-950/50 text-violet-700 dark:text-violet-300'
-                          : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
+                          ? 'bg-violet-50 text-violet-700'
+                          : 'bg-slate-100 text-slate-500'
                       }`}
                     >
                       {item.active ? 'Active' : 'Paused'}
@@ -674,8 +794,8 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
                     <button
                       type="button"
                       onClick={() => onDeleteRecurring(item.id)}
-                      aria-label={`Delete recurring expense ${item.title}`}
-                      className="min-h-[38px] min-w-[38px] rounded-xl flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                      aria-label={`Delete fixed expense ${item.title}`}
+                      className="min-h-[38px] min-w-[38px] rounded-xl flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>

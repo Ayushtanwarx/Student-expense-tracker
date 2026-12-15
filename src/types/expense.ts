@@ -5,6 +5,8 @@
 
 export type PaymentMethod = 'UPI' | 'Cash' | 'Card';
 
+export type FixedFrequency = 'daily' | 'monthly' | 'yearly';
+
 export type IncomeSource =
   | 'Parents'
   | 'Pocket Money'
@@ -54,7 +56,6 @@ export interface UserProfile {
   mobile: string;
   institution: string;
   courseOrGrade: string;
-  email?: string;
   avatarId: string;
   createdAt: number;
 }
@@ -103,14 +104,18 @@ export interface SavingsGoal {
   savedAmount: number;
 }
 
+/**
+ * Fixed / Auto-deducted expense billed on a Daily, Monthly, or Yearly cadence.
+ */
 export interface RecurringExpense {
   id: string;
   title: string;
   amount: number;
   categoryId: string;
   paymentMethod: PaymentMethod;
-  dayOfMonth: number;
-  lastAppliedMonth?: string;
+  frequency: FixedFrequency;
+  startDate: string; // YYYY-MM-DD
+  lastAppliedPeriod?: string; // Daily: YYYY-MM-DD, Monthly: YYYY-MM, Yearly: YYYY
   active: boolean;
 }
 
@@ -166,6 +171,14 @@ export interface GamificationState {
   quizHighScore: number;
   arcadeHighScore: number;
   spinsCount: number;
+}
+
+export interface AppAlert {
+  id: string;
+  severity: 'danger' | 'warning' | 'info';
+  title: string;
+  message: string;
+  actionTab?: AppTab;
 }
 
 export interface ToastMessage {
