@@ -412,7 +412,6 @@ export default function App() {
           }
         };
 
-        if (opts.touchStreak) registerBadge('first_step', 'Logged first real transaction');
         if (nextStreak >= 3) registerBadge('streak_3', '3-day real tracking streak');
         if (nextStreak >= 7) registerBadge('streak_7', '7-day real tracking streak');
 
@@ -459,6 +458,18 @@ export default function App() {
     const monthSpend = monthExpenses.reduce((s, e) => s + e.amount, 0);
 
     const toUnlock: { id: BadgeId; detail?: string }[] = [];
+    if (!gamification.unlockedBadges.includes('welcome_join')) {
+      toUnlock.push({
+        id: 'welcome_join',
+        detail: 'Free welcome gift for joining StudentSpend',
+      });
+    }
+    if (expenses.length >= 1 && !gamification.unlockedBadges.includes('first_step')) {
+      toUnlock.push({
+        id: 'first_step',
+        detail: 'Free starter badge for adding 1 expense',
+      });
+    }
     if (
       budget.monthlyLimit > 0 &&
       monthExpenses.length >= 3 &&
@@ -694,8 +705,30 @@ export default function App() {
         ...prev,
       ]);
     }
+    const currentMonthKey = getMonthKey();
+    const joinNow = Date.now();
+    const joinOwner = newProfile.name.trim() || 'Student';
+    setGamification((prev) => {
+      const unlocked = (prev.unlockedBadges ?? []).includes('welcome_join')
+        ? prev.unlockedBadges
+        : (['welcome_join', ...(prev.unlockedBadges ?? [])] as BadgeId[]);
+      return {
+        ...prev,
+        unlockedBadges: unlocked,
+        badgeRecords: {
+          ...(prev.badgeRecords ?? {}),
+          welcome_join: prev.badgeRecords?.welcome_join ?? {
+            id: 'welcome_join',
+            earnedAt: joinNow,
+            earnedMonth: currentMonthKey,
+            earnedBy: joinOwner,
+            detail: 'Free welcome gift for joining StudentSpend',
+          },
+        },
+      };
+    });
     setActiveTab('dashboard');
-    notify(`Welcome, ${newProfile.name}!`);
+    notify(`Welcome, ${newProfile.name}! Free 3D Welcome Badge unlocked!`);
   };
 
   if (!profile) {
@@ -840,7 +873,10 @@ export default function App() {
       setSplits((prev) => [newSplit, ...prev]);
       awardProgress({
         touchStreak: true,
-        extraBadges: [{ id: 'bill_splitter', detail: `Split "${title}"` }],
+        extraBadges: [
+          { id: 'first_step', detail: 'Free starter badge for adding 1 expense' },
+          { id: 'bill_splitter', detail: `Split "${title}"` },
+        ],
       });
       notify('Split logged & deducted from wallet!');
       checkThresholdAlertAfterExpense(share, data.categoryId, data.date);
@@ -856,7 +892,12 @@ export default function App() {
         createdAt: now,
       };
       setExpenses((prev) => [newExpense, ...prev]);
-      awardProgress({ touchStreak: true });
+      awardProgress({
+        touchStreak: true,
+        extraBadges: [
+          { id: 'first_step', detail: 'Free starter badge for adding 1 expense' },
+        ],
+      });
       notify('Expense saved & deducted from wallet!');
       checkThresholdAlertAfterExpense(data.amount, data.categoryId, data.date);
     }
@@ -982,7 +1023,12 @@ export default function App() {
     setRecurring((prev) => [...prev, ...updatedItems]);
     if (createdExpenses.length > 0) {
       setExpenses((prev) => [...createdExpenses, ...prev]);
-      awardProgress({ touchStreak: true });
+      awardProgress({
+        touchStreak: true,
+        extraBadges: [
+          { id: 'first_step', detail: 'Free starter badge for adding 1 expense' },
+        ],
+      });
       notify(
         `Fixed expense saved & auto-deducted ${formatCurrency(
           createdExpenses[0].amount,

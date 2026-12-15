@@ -1,16 +1,18 @@
 import { Award, CheckCircle2, Flame, Rotate3d, Target, Trophy } from 'lucide-react';
-import React from 'react';
+import React, { useState } from 'react';
 import { BADGE_DEFINITIONS } from '../constants/defaults';
 import {
   AppTab,
+  BadgeDefinition,
   BudgetConfig,
   CurrencyCode,
+  EarnedBadgeRecord,
   Expense,
   GamificationState,
   SavingsGoal,
 } from '../types/expense';
 import { formatCurrency, formatMonthLabel, getMonthKey } from '../utils/formatters';
-import { Badge3DCard } from './Badge3DCard';
+import { Badge3DCard, BadgeInspectorModal } from './Badge3DCard';
 
 interface BadgesPageProps {
   userName: string;
@@ -23,11 +25,11 @@ interface BadgesPageProps {
 }
 
 /**
- * 3D Badges & Real Streaks Showcase (replaces Games):
+ * Apple Fitness-inspired 3D Awards & Real Streaks Showcase:
  * - Real daily tracking streak summary
- * - Monthly Goal Tracker showing progress toward earning this month's 3D gifted badge
- * - Monthly Goal 3D Trophies earned across months
- * - Interactive 3D Flippable Achievement Badges with "Earned by <User Name>" on the back
+ * - Monthly Goal Tracker showing progress toward earning this month's 3D gifted medal
+ * - Interactive 3-column/4-column Apple-style Awards gallery with wireframe locked states
+ * - Full 360° rotatable 3D Medal Inspector with brushed-titanium engraved back
  */
 export const BadgesPage: React.FC<BadgesPageProps> = ({
   userName,
@@ -38,6 +40,13 @@ export const BadgesPage: React.FC<BadgesPageProps> = ({
   currencyCode,
   onNavigate,
 }) => {
+  const [inspecting, setInspecting] = useState<{
+    badge: BadgeDefinition;
+    unlocked: boolean;
+    record?: EarnedBadgeRecord;
+    customSubtitle?: string;
+  } | null>(null);
+
   const currentMonthKey = getMonthKey();
   const currentMonthLabel = formatMonthLabel(currentMonthKey);
   const monthExpenses = expenses.filter((e) => e.date.startsWith(currentMonthKey));
@@ -58,9 +67,40 @@ export const BadgesPage: React.FC<BadgesPageProps> = ({
 
   const earnedCount = gamification.unlockedBadges.length;
 
+  const getBadgeProgress = (badge: BadgeDefinition) => {
+    if (badge.id === 'streak_3') {
+      const days = Math.min(3, gamification.longestStreak);
+      return {
+        progressText: `${days} of 3 days`,
+        progressPct: Math.round((days / 3) * 100),
+      };
+    }
+    if (badge.id === 'streak_7') {
+      const days = Math.min(7, gamification.longestStreak);
+      return {
+        progressText: `${days} of 7 days`,
+        progressPct: Math.round((days / 7) * 100),
+      };
+    }
+    if (badge.id === 'budget_guardian') {
+      const count = Math.min(3, monthExpenses.length);
+      return {
+        progressText: `${count} of 3 expenses`,
+        progressPct: Math.round((count / 3) * 100),
+      };
+    }
+    if (badge.id === 'goal_getter' && savingsGoal) {
+      return {
+        progressText: `${goalPct}% saved`,
+        progressPct: goalPct,
+      };
+    }
+    return {};
+  };
+
   return (
     <div className="space-y-6">
-      {/* Real Streak & 3D Badge Header Banner */}
+      {/* Real Streak & 3D Awards Header Banner */}
       <div className="rounded-[30px] liquid-glass-hero p-5 sm:p-6 text-white">
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
@@ -81,7 +121,7 @@ export const BadgesPage: React.FC<BadgesPageProps> = ({
               </div>
               <p className="text-xs text-purple-100/95 mt-0.5 tabular-nums">
                 Best streak: {gamification.longestStreak} days · {earnedCount} of{' '}
-                {BADGE_DEFINITIONS.length} 3D badges earned
+                {BADGE_DEFINITIONS.length} 3D awards earned
               </p>
             </div>
           </div>
@@ -89,12 +129,57 @@ export const BadgesPage: React.FC<BadgesPageProps> = ({
           <div className="bg-slate-950/35 backdrop-blur-xl border border-white/20 rounded-2xl px-4 py-3 text-xs space-y-1">
             <p className="font-bold text-amber-200 flex items-center gap-1.5">
               <Rotate3d className="w-4 h-4" />
-              Interactive 3D Badges
+              360° Interactive Medals
             </p>
-            <p className="text-purple-100 max-w-[230px]">
-              Tap any badge below to rotate it in 3D and read &ldquo;Earned by {userName}&rdquo; on the back.
+            <p className="text-purple-100 max-w-[235px]">
+              Tap any medal below to spin it in 3D and read &ldquo;EARNED BY {userName.toUpperCase()}&rdquo; engraved on the back.
             </p>
           </div>
+        </div>
+      </div>
+
+      {/* Apple-Style 3D Awards Gallery (Placed right at top focus) */}
+      <div className="rounded-3xl liquid-glass p-5 sm:p-6">
+        <div className="flex items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+              Your Awards
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
+              Awards for joining, logging expenses, streaks, and hitting your monthly goals.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-4">
+          {BADGE_DEFINITIONS.map((badge) => {
+            const unlocked = gamification.unlockedBadges.includes(badge.id);
+            const record = gamification.badgeRecords?.[badge.id];
+            const progress = getBadgeProgress(badge);
+
+            return (
+              <Badge3DCard
+                key={badge.id}
+                badge={badge}
+                unlocked={unlocked}
+                userName={userName}
+                record={record}
+                countBadge={
+                  badge.id === 'monthly_goal' ? gamification.monthlyTrophies.length : undefined
+                }
+                progressText={!unlocked ? progress.progressText : undefined}
+                progressPct={!unlocked ? progress.progressPct : undefined}
+                onInspect={() =>
+                  setInspecting({
+                    badge,
+                    unlocked,
+                    record,
+                    customSubtitle: !unlocked ? progress.progressText : undefined,
+                  })
+                }
+              />
+            );
+          })}
         </div>
       </div>
 
@@ -110,7 +195,7 @@ export const BadgesPage: React.FC<BadgesPageProps> = ({
                 {currentMonthLabel} Goal Reward
               </h2>
               <p className="text-xs text-slate-600">
-                Complete your goal for the month to receive a personalized 3D badge
+                Complete your goal for the month to receive a personalized 3D medal
               </p>
             </div>
           </div>
@@ -154,7 +239,7 @@ export const BadgesPage: React.FC<BadgesPageProps> = ({
               </>
             ) : (
               <p className="text-xs text-slate-600">
-                No savings goal set yet. Create one in My Plan and reach 100% to unlock your 3D badge instantly!
+                No savings goal set yet. Create one in My Plan and reach 100% to unlock your 3D medal instantly!
               </p>
             )}
           </div>
@@ -177,8 +262,8 @@ export const BadgesPage: React.FC<BadgesPageProps> = ({
                 ? `Spent ${formatCurrency(monthSpend, currencyCode)} within your ${formatCurrency(
                     budget.monthlyLimit,
                     currencyCode
-                  )} cap. Finish the month under cap to earn that month's 3D badge.`
-                : 'Set a monthly budget cap in My Plan to earn a 3D badge when you finish a month under budget.'}
+                  )} cap. Finish the month under cap to earn that month's 3D medal.`
+                : 'Set a monthly budget cap in My Plan to earn a 3D medal when you finish a month under budget.'}
             </p>
           </div>
         </div>
@@ -187,61 +272,47 @@ export const BadgesPage: React.FC<BadgesPageProps> = ({
         {gamification.monthlyTrophies.length > 0 && (
           <div className="pt-2 space-y-3">
             <h3 className="text-sm font-bold text-slate-900">
-              Gifted Monthly Goal 3D Badges ({gamification.monthlyTrophies.length})
+              Gifted Monthly Goal Medals ({gamification.monthlyTrophies.length})
             </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {gamification.monthlyTrophies.map((trophy, idx) => (
-                <Badge3DCard
-                  key={`${trophy.earnedMonth}-${trophy.earnedAt}-${idx}`}
-                  badge={{
-                    ...monthlyGoalDef,
-                    title: `${formatMonthLabel(trophy.earnedMonth)} Goal`,
-                  }}
-                  unlocked
-                  userName={userName}
-                  record={trophy}
-                  customSubtitle={trophy.detail}
-                />
-              ))}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+              {gamification.monthlyTrophies.map((trophy, idx) => {
+                const trophyBadge: BadgeDefinition = {
+                  ...monthlyGoalDef,
+                  title: `${formatMonthLabel(trophy.earnedMonth)} Goal`,
+                };
+                return (
+                  <Badge3DCard
+                    key={`${trophy.earnedMonth}-${trophy.earnedAt}-${idx}`}
+                    badge={trophyBadge}
+                    unlocked
+                    userName={userName}
+                    record={trophy}
+                    customSubtitle={trophy.detail}
+                    onInspect={() =>
+                      setInspecting({
+                        badge: trophyBadge,
+                        unlocked: true,
+                        record: trophy,
+                        customSubtitle: trophy.detail,
+                      })
+                    }
+                  />
+                );
+              })}
             </div>
           </div>
         )}
       </div>
 
-      {/* All 3D Collectible Achievement Badges */}
-      <div className="rounded-3xl liquid-glass p-5 sm:p-6">
-        <div className="flex items-center justify-between gap-3 mb-5">
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-violet-500/15 border border-violet-200/70 text-violet-600 flex items-center justify-center">
-              <Award className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="text-base sm:text-lg font-bold text-slate-900">
-                3D Badge Collection
-              </h2>
-              <p className="text-xs text-slate-600">
-                Tap any badge to flip it in 3D and inspect &ldquo;Earned by {userName}&rdquo; on the back
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {BADGE_DEFINITIONS.map((badge) => {
-            const unlocked = gamification.unlockedBadges.includes(badge.id);
-            const record = gamification.badgeRecords?.[badge.id];
-            return (
-              <Badge3DCard
-                key={badge.id}
-                badge={badge}
-                unlocked={unlocked}
-                userName={userName}
-                record={record}
-              />
-            );
-          })}
-        </div>
-      </div>
+      {/* 360° Interactive Apple-Style Medal Inspector */}
+      <BadgeInspectorModal
+        badge={inspecting?.badge ?? null}
+        unlocked={inspecting?.unlocked ?? false}
+        userName={userName}
+        record={inspecting?.record}
+        customSubtitle={inspecting?.customSubtitle}
+        onClose={() => setInspecting(null)}
+      />
     </div>
   );
 };

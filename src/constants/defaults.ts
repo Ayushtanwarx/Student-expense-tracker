@@ -83,6 +83,20 @@ export const EMPTY_BUDGET: BudgetConfig = {
 
 export const BADGE_DEFINITIONS: BadgeDefinition[] = [
   {
+    id: 'welcome_join',
+    title: 'Welcome Member',
+    description: 'Free starter 3D badge for joining StudentSpend',
+    color: '#14B8A6',
+    metal: 'teal',
+  },
+  {
+    id: 'first_step',
+    title: 'First Expense',
+    description: 'Free starter 3D badge for adding your first expense',
+    color: '#8B5CF6',
+    metal: 'violet',
+  },
+  {
     id: 'monthly_goal',
     title: 'Monthly Goal Master',
     description: 'Complete your savings goal or finish a month within budget',
@@ -95,13 +109,6 @@ export const BADGE_DEFINITIONS: BadgeDefinition[] = [
     description: 'Start saving money toward your personal savings goal',
     color: '#0EA5E9',
     metal: 'sky',
-  },
-  {
-    id: 'first_step',
-    title: 'First Step',
-    description: 'Log your very first real expense or wallet top-up',
-    color: '#8B5CF6',
-    metal: 'violet',
   },
   {
     id: 'streak_3',

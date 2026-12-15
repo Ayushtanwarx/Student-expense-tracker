@@ -328,7 +328,7 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
           </button>
 
           <p className="text-[11px] text-center text-slate-500">
-            Saved privately on your device · No login or password required
+            Saved privately on your device · Includes a free 3D Welcome Badge
           </p>
         </form>
       </div>

@@ -1,89 +1,186 @@
-import {
-  Award,
-  Crown,
-  Flame,
-  Lock,
-  Rotate3d,
-  ShieldCheck,
-  Sparkles,
-  Target,
-  Trophy,
-  Users,
-  X,
-} from 'lucide-react';
-import React, { useState } from 'react';
-import { BadgeDefinition, BadgeId, EarnedBadgeRecord } from '../types/expense';
+import { Rotate3d, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { BadgeDefinition, EarnedBadgeRecord } from '../types/expense';
 import { formatMonthLabel } from '../utils/formatters';
+import {
+  AppleMedalBackArtwork,
+  AppleMedalFrontArtwork,
+  getMedalShape,
+} from './AppleMedalArtwork';
 
-export const BADGE_ICON_MAP: Record<BadgeId, React.ComponentType<{ className?: string }>> = {
-  monthly_goal: Trophy,
-  goal_getter: Target,
-  first_step: Sparkles,
-  streak_3: Flame,
-  streak_7: Crown,
-  budget_guardian: ShieldCheck,
-  bill_splitter: Users,
-};
+interface AppleMedal3DStageProps {
+  badge: BadgeDefinition;
+  unlocked: boolean;
+  ownerName: string;
+  earnedDateLong: string;
+  sizeClass?: string;
+  interactiveDrag?: boolean;
+  defaultAngleY?: number;
+}
 
-const METAL_STYLES: Record<
-  BadgeDefinition['metal'],
-  {
-    rim: string;
-    face: string;
-    backPlate: string;
-    glow: string;
-    accentText: string;
-  }
-> = {
-  gold: {
-    rim: 'from-amber-200 via-yellow-500 to-amber-700',
-    face: 'from-amber-400 via-amber-500 to-orange-600',
-    backPlate: 'from-slate-900 via-amber-950 to-slate-900',
-    glow: 'shadow-amber-500/30',
-    accentText: 'text-amber-300',
-  },
-  violet: {
-    rim: 'from-purple-200 via-violet-500 to-indigo-800',
-    face: 'from-violet-500 via-purple-600 to-indigo-700',
-    backPlate: 'from-slate-900 via-violet-950 to-slate-900',
-    glow: 'shadow-violet-500/30',
-    accentText: 'text-violet-300',
-  },
-  amber: {
-    rim: 'from-orange-200 via-orange-500 to-red-700',
-    face: 'from-orange-400 via-orange-500 to-rose-600',
-    backPlate: 'from-slate-900 via-orange-950 to-slate-900',
-    glow: 'shadow-orange-500/30',
-    accentText: 'text-orange-300',
-  },
-  rose: {
-    rim: 'from-pink-200 via-rose-500 to-fuchsia-800',
-    face: 'from-pink-500 via-rose-500 to-purple-700',
-    backPlate: 'from-slate-900 via-rose-950 to-slate-900',
-    glow: 'shadow-rose-500/30',
-    accentText: 'text-pink-300',
-  },
-  emerald: {
-    rim: 'from-emerald-200 via-emerald-500 to-teal-800',
-    face: 'from-emerald-400 via-emerald-600 to-teal-700',
-    backPlate: 'from-slate-900 via-emerald-950 to-slate-900',
-    glow: 'shadow-emerald-500/30',
-    accentText: 'text-emerald-300',
-  },
-  sky: {
-    rim: 'from-sky-200 via-sky-500 to-blue-800',
-    face: 'from-sky-400 via-blue-500 to-indigo-600',
-    backPlate: 'from-slate-900 via-sky-950 to-slate-900',
-    glow: 'shadow-sky-500/30',
-    accentText: 'text-sky-300',
-  },
-  indigo: {
-    rim: 'from-indigo-200 via-indigo-500 to-slate-800',
-    face: 'from-indigo-500 via-blue-600 to-violet-700',
-    backPlate: 'from-slate-900 via-indigo-950 to-slate-900',
-    glow: 'shadow-indigo-500/30',
-    accentText: 'text-indigo-300',
-  },
+/**
+ * Interactive 3D Apple-style medal stage with:
+ * - Pointer drag / swipe to spin 360° in 3D space (just like Apple Fitness awards)
+ * - Tap button or double-tap/toggle to flip cleanly 180° between Front and Brushed-Titanium Back
+ * - Multi-slice metallic edge bezel visible during rotation
+ */
+export const AppleMedal3DStage: React.FC<AppleMedal3DStageProps> = ({
+  badge,
+  unlocked,
+  ownerName,
+  earnedDateLong,
+  sizeClass = 'w-52 h-52 sm:w-56 sm:h-56',
+  interactiveDrag = true,
+  defaultAngleY = 0,
+}) => {
+  const [rotY, setRotY] = useState(defaultAngleY);
+  const [rotX, setRotX] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const dragStartRef = useRef<{
+    x: number;
+    y: number;
+    startRotY: number;
+    startRotX: number;
+    moved: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    setRotY(defaultAngleY);
+    setRotX(0);
+  }, [badge.id, defaultAngleY]);
+
+  const shape = getMedalShape(badge.id);
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!interactiveDrag) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragStartRef.current = {
+      x: e.clientX,
+      y: e.clientY,
+      startRotY: rotY,
+      startRotX: rotX,
+      moved: false,
+    };
+    setIsDragging(true);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!interactiveDrag || !dragStartRef.current) return;
+    const dx = e.clientX - dragStartRef.current.x;
+    const dy = e.clientY - dragStartRef.current.y;
+    if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+      dragStartRef.current.moved = true;
+    }
+    setRotY(dragStartRef.current.startRotY + dx * 0.95);
+    setRotX(Math.max(-24, Math.min(24, dragStartRef.current.startRotX - dy * 0.35)));
+  };
+
+  const handlePointerUp = () => {
+    if (!interactiveDrag || !dragStartRef.current) return;
+    const wasTap = !dragStartRef.current.moved;
+    dragStartRef.current = null;
+    setIsDragging(false);
+    setRotX(0);
+    if (wasTap) {
+      // Snap cleanly to the opposite face (front <-> brushed-metal back)
+      setRotY((curr) => {
+        const norm = ((curr % 360) + 360) % 360;
+        const showingBack = norm > 90 && norm < 270;
+        const nearestTurn = Math.round(curr / 360) * 360;
+        return showingBack ? nearestTurn : nearestTurn + 180;
+      });
+    }
+  };
+
+  const normY = ((rotY % 360) + 360) % 360;
+  const isShowingBack = normY > 90 && normY < 270;
+
+  const flipToggle = () => {
+    const nearestTurn = Math.round(rotY / 360) * 360;
+    setRotX(0);
+    setRotY(isShowingBack ? nearestTurn : nearestTurn + 180);
+  };
+
+  // Edge metallic core shape for 3D thickness slices
+  const edgeRadiusClass =
+    shape === 'circle' ? 'rounded-full' : shape === 'hexagon' ? 'rounded-[38%]' : 'rounded-3xl';
+
+  return (
+    <div className="flex flex-col items-center gap-3 select-none">
+      <div
+        className={`badge-3d-scene relative ${sizeClass} touch-none ${
+          interactiveDrag ? 'cursor-grab active:cursor-grabbing' : ''
+        }`}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={() => {
+          dragStartRef.current = null;
+          setIsDragging(false);
+          setRotX(0);
+        }}
+      >
+        {/* Soft Ground Contact Shadow */}
+        <div
+          className="absolute -bottom-3 left-1/2 -translate-x-1/2 w-3/4 h-5 rounded-full bg-slate-900/20 blur-md pointer-events-none"
+          aria-hidden="true"
+        />
+
+        <div
+          className={`relative w-full h-full ${
+            isDragging ? '' : 'transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]'
+          }`}
+          style={{
+            transformStyle: 'preserve-3d',
+            transform: `rotateX(${rotX}deg) rotateY(${rotY}deg)`,
+          }}
+        >
+          {/* Front Face */}
+          <div
+            className="badge-3d-face absolute inset-0 drop-shadow-[0_14px_24px_rgba(15,23,42,0.22)]"
+            style={{ transform: 'translateZ(4px)' }}
+          >
+            <AppleMedalFrontArtwork badgeId={badge.id} unlocked={unlocked} />
+          </div>
+
+          {/* Mid Metallic Rim Slices for Real 3D Coin Depth */}
+          {[-2, 0, 2].map((zOffset) => (
+            <div
+              key={zOffset}
+              aria-hidden="true"
+              className={`absolute inset-[10%] ${edgeRadiusClass} bg-gradient-to-b from-slate-200 via-slate-400 to-slate-600 opacity-75 pointer-events-none`}
+              style={{ transform: `translateZ(${zOffset}px)` }}
+            />
+          ))}
+
+          {/* Back Face: Brushed-Titanium Engraved Plate */}
+          <div
+            className="badge-3d-face badge-3d-back absolute inset-0 drop-shadow-[0_14px_24px_rgba(15,23,42,0.26)]"
+            style={{ transform: 'rotateY(180deg) translateZ(4px)' }}
+          >
+            <AppleMedalBackArtwork
+              badgeId={badge.id}
+              unlocked={unlocked}
+              ownerName={ownerName}
+              earnedDateLong={earnedDateLong}
+            />
+          </div>
+        </div>
+      </div>
+
+      {interactiveDrag && (
+        <button
+          type="button"
+          onClick={flipToggle}
+          className="min-h-[36px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full liquid-glass-pill text-xs font-semibold text-slate-700 hover:bg-white/85 transition-colors"
+        >
+          <Rotate3d className="w-3.5 h-3.5 text-violet-600" />
+          <span>{isShowingBack ? 'Show Front' : 'Flip to Back'} · Drag to spin 3D</span>
+        </button>
+      )}
+    </div>
+  );
 };
 
 interface Badge3DCardProps {
@@ -92,13 +189,16 @@ interface Badge3DCardProps {
   userName: string;
   record?: EarnedBadgeRecord;
   customSubtitle?: string;
-  defaultFlipped?: boolean;
-  size?: 'normal' | 'hero';
+  progressText?: string;
+  progressPct?: number;
+  countBadge?: number;
+  onInspect?: () => void;
 }
 
 /**
- * Interactive 3D metallic badge card that rotates 180deg in 3D space on tap/click.
- * Back face has the user's name engraved ("Earned by <Name>").
+ * Apple Fitness-style standalone 3D medal grid tile:
+ * Clean sculpted medal silhouette above crisp title + date/progress metadata.
+ * Tapping opens the rotatable 3D Medal Inspector modal.
  */
 export const Badge3DCard: React.FC<Badge3DCardProps> = ({
   badge,
@@ -106,22 +206,22 @@ export const Badge3DCard: React.FC<Badge3DCardProps> = ({
   userName,
   record,
   customSubtitle,
-  defaultFlipped = false,
-  size = 'normal',
+  progressText,
+  progressPct,
+  countBadge,
+  onInspect,
 }) => {
-  const [flipped, setFlipped] = useState(defaultFlipped);
   const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
-  const Icon = BADGE_ICON_MAP[badge.id] ?? Award;
-  const style = METAL_STYLES[badge.metal] ?? METAL_STYLES.gold;
-
   const ownerName = (record?.earnedBy || userName || 'Student').trim();
-  const earnedDateStr = record?.earnedAt
-    ? new Date(record.earnedAt).toLocaleDateString('en-US', {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
+
+  const earnedDateShort = record?.earnedAt
+    ? new Date(record.earnedAt).toLocaleDateString('en-GB', {
+        day: '2-digit',
+        month: '2-digit',
+        year: '2-digit',
       })
     : null;
+
   const monthStr = record?.earnedMonth ? formatMonthLabel(record.earnedMonth) : null;
 
   const handlePointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
@@ -130,151 +230,175 @@ export const Badge3DCard: React.FC<Badge3DCardProps> = ({
     const x = (e.clientX - rect.left) / rect.width - 0.5;
     const y = (e.clientY - rect.top) / rect.height - 0.5;
     setTilt({
-      rx: Math.round(-y * 16),
-      ry: Math.round(x * 16),
+      rx: Math.round(-y * 18),
+      ry: Math.round(x * 18),
     });
   };
 
   const resetTilt = () => setTilt({ rx: 0, ry: 0 });
 
-  const heightClass = size === 'hero' ? 'h-72 w-full max-w-[280px] mx-auto' : 'h-64 w-full';
+  const subLine =
+    customSubtitle ||
+    (unlocked
+      ? monthStr && badge.id === 'monthly_goal'
+        ? monthStr
+        : earnedDateShort || 'Unlocked'
+      : progressText ||
+        (badge.id === 'welcome_join' || badge.id === 'first_step'
+          ? 'Free starter gift'
+          : badge.description));
 
   return (
-    <div className={`badge-3d-scene ${heightClass}`}>
-      <button
-        type="button"
-        onClick={() => setFlipped((f) => !f)}
-        onPointerMove={handlePointerMove}
-        onPointerLeave={resetTilt}
-        aria-pressed={flipped}
-        aria-label={`${badge.title} 3D badge. ${
-          flipped ? `Showing back: Earned by ${ownerName}.` : 'Tap to flip and view engraved name.'
-        }`}
-        className={`badge-3d-card relative w-full h-full text-left rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-600 cursor-pointer ${
-          flipped ? 'is-flipped' : ''
+    <button
+      type="button"
+      onClick={onInspect}
+      onPointerMove={handlePointerMove}
+      onPointerLeave={resetTilt}
+      aria-label={`${badge.title} 3D medal. ${
+        unlocked ? `Earned by ${ownerName}. Tap to rotate in 3D.` : 'Locked. Tap to inspect.'
+      }`}
+      className="group badge-3d-scene flex flex-col items-center text-center p-2.5 sm:p-3 rounded-3xl hover:bg-white/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-600 transition-colors cursor-pointer"
+    >
+      {/* Sculpted 3D Medal Silhouette */}
+      <div
+        className={`relative w-28 h-28 sm:w-32 sm:h-32 transition-transform duration-300 ease-out ${
+          unlocked
+            ? 'drop-shadow-[0_12px_18px_rgba(15,23,42,0.18)] group-hover:scale-105'
+            : 'opacity-80 group-hover:opacity-100'
         }`}
         style={
-          !flipped && (tilt.rx !== 0 || tilt.ry !== 0)
+          tilt.rx !== 0 || tilt.ry !== 0
             ? { transform: `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)` }
             : undefined
         }
       >
-        {/* FRONT FACE: 3D Metallic Medallion on Liquid Glass */}
-        <div
-          className={`badge-3d-face absolute inset-0 rounded-3xl p-4 flex flex-col items-center justify-between text-center transition-shadow ${
-            unlocked
-              ? `liquid-glass shadow-xl ${style.glow}`
-              : 'liquid-glass-subtle'
+        <AppleMedalFrontArtwork badgeId={badge.id} unlocked={unlocked} />
+      </div>
+
+      {/* Crisp Title + Clean Metadata (matching Apple Awards gallery) */}
+      <div className="mt-2.5 w-full space-y-1">
+        <h3
+          className={`text-xs sm:text-sm font-bold leading-snug line-clamp-2 ${
+            unlocked ? 'text-slate-900' : 'text-slate-600'
           }`}
         >
-          {/* Top quiet action cue */}
-          <div className="w-full flex items-center justify-between text-[11px] font-semibold text-slate-400">
-            <span className={unlocked ? 'text-emerald-600' : 'text-slate-400'}>
-              {unlocked ? 'Earned' : 'Locked'}
-            </span>
-            <span className="inline-flex items-center gap-1 text-violet-600">
-              <Rotate3d className="w-3.5 h-3.5" />
-              Flip
+          {badge.title}
+        </h3>
+
+        <p className="text-[11px] font-medium text-slate-500 tabular-nums line-clamp-2">
+          {subLine}
+        </p>
+
+        {typeof countBadge === 'number' && countBadge > 1 && (
+          <div className="pt-0.5 flex justify-center">
+            <span className="inline-flex items-center justify-center min-w-[24px] h-5 px-2 rounded-full bg-slate-900/80 text-[11px] font-bold text-white tabular-nums">
+              {countBadge}
             </span>
           </div>
+        )}
 
-          {/* 3D Layered Metallic Coin / Crest */}
-          <div className="relative flex items-center justify-center my-1">
-            {unlocked && (
+        {!unlocked && typeof progressPct === 'number' && (
+          <div className="pt-1 w-4/5 mx-auto">
+            <div className="h-1.5 w-full rounded-full bg-slate-900/12 overflow-hidden">
               <div
-                className={`absolute -inset-2 rounded-full bg-gradient-to-br ${style.face} opacity-20 blur-md`}
-                aria-hidden="true"
+                className="h-full rounded-full bg-gradient-to-r from-lime-500 to-emerald-500 transition-all duration-300"
+                style={{ width: `${Math.max(4, Math.min(100, progressPct))}%` }}
               />
-            )}
-            <div
-              className={`relative w-24 h-24 rounded-full p-[5px] bg-gradient-to-br ${
-                unlocked ? style.rim : 'from-slate-200 via-slate-300 to-slate-400'
-              } shadow-[0_12px_24px_-6px_rgba(15,23,42,0.3),inset_0_2px_3px_rgba(255,255,255,0.8)]`}
-            >
-              <div
-                className={`w-full h-full rounded-full bg-gradient-to-br ${
-                  unlocked ? style.face : 'from-slate-300 via-slate-400 to-slate-500'
-                } flex items-center justify-center relative overflow-hidden border-2 border-white/40 shadow-inner`}
-              >
-                {/* Specular 3D gloss */}
-                <div
-                  className="absolute -top-6 -left-6 w-20 h-20 rounded-full bg-white/30 blur-[2px] pointer-events-none"
-                  aria-hidden="true"
-                />
-                <div className="badge-3d-depth text-white drop-shadow-[0_3px_6px_rgba(0,0,0,0.35)]">
-                  {unlocked ? <Icon className="w-10 h-10" /> : <Lock className="w-8 h-8 opacity-85" />}
-                </div>
-              </div>
             </div>
           </div>
+        )}
+      </div>
+    </button>
+  );
+};
 
-          {/* Title & Requirement */}
-          <div className="w-full space-y-1">
-            <h3 className="text-sm font-bold text-slate-900 truncate">{badge.title}</h3>
-            <p className="text-xs text-slate-500 leading-snug line-clamp-2">
-              {customSubtitle || (monthStr && unlocked ? monthStr : badge.description)}
-            </p>
-          </div>
-        </div>
+interface BadgeInspectorModalProps {
+  badge: BadgeDefinition | null;
+  unlocked: boolean;
+  userName: string;
+  record?: EarnedBadgeRecord;
+  customSubtitle?: string;
+  onClose: () => void;
+}
 
-        {/* BACK FACE: Engraved "Earned by <User>" Metallic Plaque */}
-        <div
-          className={`badge-3d-face badge-3d-back absolute inset-0 rounded-3xl p-4 flex flex-col items-center justify-between text-center bg-gradient-to-br ${
-            unlocked ? style.backPlate : 'from-slate-800 via-slate-900 to-slate-950'
-          } text-white border border-white/15 shadow-2xl overflow-hidden`}
+/**
+ * Apple Fitness-inspired full 3D Medal Inspector modal:
+ * Lets the user freely spin the 3D sculpted medal 360° or tap to read the engraved
+ * brushed-titanium back ("EARNED BY <NAME> / ON <DATE>").
+ */
+export const BadgeInspectorModal: React.FC<BadgeInspectorModalProps> = ({
+  badge,
+  unlocked,
+  userName,
+  record,
+  customSubtitle,
+  onClose,
+}) => {
+  if (!badge) return null;
+
+  const ownerName = (record?.earnedBy || userName || 'Student').trim();
+  const earnedDateLong = record?.earnedAt
+    ? new Date(record.earnedAt).toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      })
+    : new Date().toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      });
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 backdrop-blur-md p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="badge-inspector-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="w-full max-w-md rounded-[32px] liquid-glass-modal p-6 sm:p-7 text-center space-y-5 relative">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close medal inspector"
+          className="absolute top-4 right-4 min-h-[40px] min-w-[40px] rounded-full liquid-glass-pill flex items-center justify-center text-slate-600 hover:text-slate-900 hover:bg-white/85 transition-colors"
         >
-          {/* Decorative Metallic Engraved Inner Frame */}
-          <div
-            className="absolute inset-2.5 rounded-2xl border border-white/15 pointer-events-none"
-            aria-hidden="true"
+          <X className="w-5 h-5" />
+        </button>
+
+        <div className="pt-2 flex justify-center">
+          <AppleMedal3DStage
+            badge={badge}
+            unlocked={unlocked}
+            ownerName={ownerName}
+            earnedDateLong={earnedDateLong}
+            sizeClass="w-52 h-52 sm:w-60 sm:h-60"
+            interactiveDrag
           />
-
-          <div className="relative z-10 w-full flex items-center justify-between text-[11px] font-medium text-slate-300 px-1 pt-0.5">
-            <span>{unlocked ? 'Badge Back' : 'Preview'}</span>
-            <span className={`inline-flex items-center gap-1 ${style.accentText}`}>
-              <Rotate3d className="w-3.5 h-3.5" />
-              Front
-            </span>
-          </div>
-
-          {/* Engraved Medallion Seal & User Name */}
-          <div className="relative z-10 flex flex-col items-center px-2 space-y-2">
-            <div
-              className={`w-11 h-11 rounded-full bg-gradient-to-br ${
-                unlocked ? style.rim : 'from-slate-500 to-slate-700'
-              } p-[2px] shadow-md`}
-            >
-              <div className="w-full h-full rounded-full bg-slate-950/90 flex items-center justify-center">
-                <Icon className={`w-5 h-5 ${unlocked ? style.accentText : 'text-slate-400'}`} />
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <p className="text-[11px] font-medium text-slate-300">
-                {unlocked ? 'Officially engraved' : 'Unlocks for'}
-              </p>
-              <p
-                className={`text-base font-bold tracking-tight leading-snug break-words ${
-                  unlocked ? style.accentText : 'text-slate-300'
-                }`}
-              >
-                {unlocked ? `Earned by ${ownerName}` : `Earned by ${ownerName}`}
-              </p>
-            </div>
-          </div>
-
-          <div className="relative z-10 w-full px-1 pb-0.5 space-y-0.5">
-            <p className="text-[11px] font-medium text-slate-200 truncate">
-              {record?.detail || badge.title}
-            </p>
-            <p className="text-[11px] text-slate-400 tabular-nums">
-              {unlocked
-                ? earnedDateStr || 'Completed'
-                : 'Complete monthly goal or milestone'}
-            </p>
-          </div>
         </div>
-      </button>
+
+        <div className="space-y-2 px-2">
+          <h2 id="badge-inspector-title" className="text-2xl font-bold text-slate-900 tracking-tight">
+            {badge.title}
+          </h2>
+          <p className="text-sm text-slate-600 leading-relaxed">
+            {unlocked
+              ? `${record?.detail || badge.description}. Earned by ${ownerName} on ${earnedDateLong}.`
+              : customSubtitle || badge.description}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={onClose}
+          className="w-full min-h-[46px] rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold transition-colors"
+        >
+          Done
+        </button>
+      </div>
     </div>
   );
 };
@@ -288,8 +412,7 @@ interface BadgeGiftModalProps {
 }
 
 /**
- * Celebratory 3D Badge Gift modal triggered immediately when the user
- * completes their goal for the month.
+ * Celebratory 3D Badge Gift modal triggered when earning a monthly goal 3D trophy.
  */
 export const BadgeGiftModal: React.FC<BadgeGiftModalProps> = ({
   record,
@@ -300,9 +423,16 @@ export const BadgeGiftModal: React.FC<BadgeGiftModalProps> = ({
 }) => {
   if (!record || !badgeDef) return null;
 
+  const ownerName = (record.earnedBy || userName || 'Student').trim();
+  const earnedDateLong = new Date(record.earnedAt).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/35 backdrop-blur-md p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 backdrop-blur-md p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="badge-gift-title"
@@ -310,32 +440,39 @@ export const BadgeGiftModal: React.FC<BadgeGiftModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-sm rounded-3xl liquid-glass-modal border-amber-200/80 p-6 text-center space-y-5 relative">
+      <div className="w-full max-w-sm rounded-[32px] liquid-glass-modal border-amber-200/80 p-6 text-center space-y-5 relative">
         <button
           type="button"
           onClick={onClose}
           aria-label="Close badge celebration"
-          className="absolute top-4 right-4 min-h-[38px] min-w-[38px] rounded-xl flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-white/60"
+          className="absolute top-4 right-4 min-h-[38px] min-w-[38px] rounded-full liquid-glass-pill flex items-center justify-center text-slate-600 hover:text-slate-900 hover:bg-white/85"
         >
           <X className="w-5 h-5" />
         </button>
 
         <div className="space-y-1 pt-1">
-          <p className="text-xs font-bold text-amber-600">Monthly Goal Completed</p>
+          <p className="text-xs font-bold text-amber-600">
+            {badgeDef.id === 'welcome_join'
+              ? 'Free Welcome Gift'
+              : badgeDef.id === 'first_step'
+              ? 'First Expense Reward'
+              : 'Monthly Goal Completed'}
+          </p>
           <h2 id="badge-gift-title" className="text-xl font-bold text-slate-900">
             3D Badge Gifted!
           </h2>
           <p className="text-xs text-slate-600">
-            Tap the 3D badge below to flip it and see your engraved name on the back.
+            Drag or tap the 3D medal below to inspect your engraved name on the back.
           </p>
         </div>
 
-        <Badge3DCard
+        <AppleMedal3DStage
           badge={badgeDef}
           unlocked
-          userName={userName}
-          record={record}
-          size="hero"
+          ownerName={ownerName}
+          earnedDateLong={earnedDateLong}
+          sizeClass="w-48 h-48"
+          interactiveDrag
         />
 
         <div className="grid grid-cols-2 gap-2.5 pt-1">

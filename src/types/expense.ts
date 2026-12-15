@@ -137,6 +137,7 @@ export interface SplitExpense {
 }
 
 export type BadgeId =
+  | 'welcome_join'
   | 'monthly_goal'
   | 'first_step'
   | 'streak_3'
@@ -150,7 +151,7 @@ export interface BadgeDefinition {
   title: string;
   description: string;
   color: string;
-  metal: 'gold' | 'violet' | 'amber' | 'rose' | 'emerald' | 'sky' | 'indigo';
+  metal: 'gold' | 'violet' | 'amber' | 'rose' | 'emerald' | 'sky' | 'indigo' | 'teal';
 }
 
 export interface EarnedBadgeRecord {
