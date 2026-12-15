@@ -7,10 +7,21 @@ import {
   CurrencyConfig,
   Expense,
   GamificationState,
+  IncomeEntry,
+  IncomeSource,
   RecurringExpense,
   SavingsGoal,
   SplitExpense,
 } from '../types/expense';
+
+export const INCOME_SOURCES: IncomeSource[] = [
+  'Parents',
+  'Pocket Money',
+  'Scholarship',
+  'Part-time',
+  'Gift / Refund',
+  'Other',
+];
 
 export const CURRENCIES: Record<CurrencyCode, CurrencyConfig> = {
   INR: { code: 'INR', symbol: '₹', label: 'Indian Rupee (₹)', locale: 'en-IN' },
@@ -407,6 +418,39 @@ export function createSampleSplits(): SplitExpense[] {
       categoryId: 'rent',
       participants: [{ name: 'Kabir', share: 700, settled: false }],
       createdAt: Date.now() - 432000_000,
+    },
+  ];
+}
+
+export function createSampleIncomes(): IncomeEntry[] {
+  const now = Date.now();
+  return [
+    {
+      id: 'sample-inc-1',
+      amount: 10000,
+      source: 'Parents',
+      date: sameMonthOrClamp(1, 0),
+      note: 'Monthly pocket money from parents',
+      paymentMethod: 'UPI',
+      createdAt: now - 1000,
+    },
+    {
+      id: 'sample-inc-2',
+      amount: 1500,
+      source: 'Part-time',
+      date: daysAgo(3),
+      note: 'Weekend coding tutoring',
+      paymentMethod: 'UPI',
+      createdAt: now - 2000,
+    },
+    {
+      id: 'sample-inc-3',
+      amount: 8000,
+      source: 'Parents',
+      date: sameMonthOrClamp(1, 1),
+      note: 'Last month allowance from home',
+      paymentMethod: 'UPI',
+      createdAt: now - 3000,
     },
   ];
 }

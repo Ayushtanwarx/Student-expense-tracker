@@ -4,11 +4,9 @@ import {
   Flame,
   Gamepad2,
   LayoutDashboard,
-  Moon,
   PiggyBank,
   Plus,
   Settings,
-  Sun,
   TrendingUp,
   Wallet,
 } from 'lucide-react';
@@ -29,6 +27,7 @@ import {
   createEmptyGamification,
   createInitialGamification,
   createSampleExpenses,
+  createSampleIncomes,
   createSampleRecurring,
   createSampleSplits,
   DEFAULT_BUDGET,
@@ -45,6 +44,8 @@ import {
   CurrencyCode,
   Expense,
   GamificationState,
+  IncomeEntry,
+  IncomeSource,
   PaymentMethod,
   RecurringExpense,
   SavingsGoal,
@@ -68,12 +69,12 @@ const DESKTOP_NAV_ITEMS: {
 ];
 
 const PAGE_TITLES: Record<AppTab, { title: string; subtitle: string }> = {
-  dashboard: { title: 'Dashboard', subtitle: 'Your daily spending at a glance' },
-  transactions: { title: 'Transactions', subtitle: 'Search, filter, and manage entries' },
+  dashboard: { title: 'Dashboard', subtitle: 'Your wallet balance & daily spending' },
+  transactions: { title: 'Transactions', subtitle: 'Expenses, inward money, and split bills' },
   budget: { title: 'My Plan', subtitle: 'Monthly limits, savings goals, and recurring bills' },
   insights: { title: 'Report & Insights', subtitle: 'Monthly trends and smart student tips' },
   games: { title: 'Games & Streaks', subtitle: 'Keep your streak alive, play games, and collect badges' },
-  settings: { title: 'Settings', subtitle: 'Profile, appearance, categories, and CSV backup' },
+  settings: { title: 'Settings', subtitle: 'Profile, categories, and CSV backup' },
 };
 
 function getYesterdayISO(): string {
@@ -85,7 +86,17 @@ function getYesterdayISO(): string {
 export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('dashboard');
 
-  // Student Profile (null on first launch -> shows OnboardingForm first)
+  // Ensure light theme is always active (no dark theme)
+  useEffect(() => {
+    document.documentElement.classList.remove('dark');
+    try {
+      localStorage.removeItem('studentspend_theme');
+    } catch {
+      // Ignore storage error
+    }
+  }, []);
+
+  // Student Profile (null on first launch -> OnboardingForm)
   const [profile, setProfile] = useLocalStorage<UserProfile | null>(
     'studentspend_profile',
     null
@@ -95,6 +106,10 @@ export default function App() {
   const [expenses, setExpenses] = useLocalStorage<Expense[]>(
     'studentspend_expenses',
     createSampleExpenses
+  );
+  const [incomes, setIncomes] = useLocalStorage<IncomeEntry[]>(
+    'studentspend_incomes',
+    createSampleIncomes
   );
   const [hasSampleData, setHasSampleData] = useLocalStorage<boolean>(
     'studentspend_sample_active',
@@ -129,35 +144,13 @@ export default function App() {
     createInitialGamification
   );
 
-  // Theme state synced with <html class="dark">
-  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
-    try {
-      const saved = localStorage.getItem('studentspend_theme');
-      if (saved === 'dark' || saved === 'light') return saved;
-      return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-    } catch {
-      return 'light';
-    }
-  });
-
-  useEffect(() => {
-    const root = document.documentElement;
-    if (theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
-    try {
-      localStorage.setItem('studentspend_theme', theme);
-    } catch {
-      // Ignore storage write failure
-    }
-  }, [theme]);
-
   // Modal & confirmation states
   const [formOpen, setFormOpen] = useState(false);
+  const [formInitialMode, setFormInitialMode] = useState<'expense' | 'income'>('expense');
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
+  const [editingIncome, setEditingIncome] = useState<IncomeEntry | null>(null);
   const [deletingExpense, setDeletingExpense] = useState<Expense | null>(null);
+  const [deletingIncome, setDeletingIncome] = useState<IncomeEntry | null>(null);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
@@ -169,13 +162,6 @@ export default function App() {
     }, 3200);
   }, []);
 
-  const toggleTheme = () => {
-    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
-  };
-
-  /**
-   * Evaluates & unlocks achievement badges and adds XP bonuses.
-   */
   const awardProgress = useCallback(
     (opts: {
       xpGain?: number;
@@ -251,7 +237,7 @@ export default function App() {
     [notify, setGamification]
   );
 
-  // Check passive badges (Budget Guardian, Goal Getter)
+  // Passive badges
   useEffect(() => {
     const currentMonthKey = getMonthKey();
     const monthSpend = expenses
@@ -285,18 +271,34 @@ export default function App() {
     [recurring, currentMonthKey]
   );
 
-  // Onboarding save handler -> saves profile & budget and redirects to dashboard
-  const handleCompleteOnboarding = (newProfile: UserProfile, monthlyBudget: number) => {
+  const handleCompleteOnboarding = (
+    newProfile: UserProfile,
+    monthlyBudget: number,
+    startingWalletAmount?: number
+  ) => {
     setProfile(newProfile);
     setBudget((prev) => ({
       ...prev,
       monthlyLimit: monthlyBudget,
     }));
+    if (startingWalletAmount && startingWalletAmount > 0) {
+      setIncomes((prev) => [
+        {
+          id: `inc-init-${Date.now()}`,
+          amount: startingWalletAmount,
+          source: 'Pocket Money',
+          date: getTodayISO(),
+          note: 'Starting wallet balance',
+          paymentMethod: 'UPI',
+          createdAt: Date.now(),
+        },
+        ...prev,
+      ]);
+    }
     setActiveTab('dashboard');
     notify(`Welcome, ${newProfile.name}!`);
   };
 
-  // Show Onboarding Form first if user hasn't saved a profile yet
   if (!profile) {
     return (
       <OnboardingForm
@@ -308,13 +310,24 @@ export default function App() {
     );
   }
 
-  const handleOpenQuickAdd = () => {
+  const handleOpenQuickAdd = (mode: 'expense' | 'income' = 'expense') => {
     setEditingExpense(null);
+    setEditingIncome(null);
+    setFormInitialMode(mode);
     setFormOpen(true);
   };
 
-  const handleOpenEdit = (expense: Expense) => {
+  const handleOpenEditExpense = (expense: Expense) => {
+    setEditingIncome(null);
     setEditingExpense(expense);
+    setFormInitialMode('expense');
+    setFormOpen(true);
+  };
+
+  const handleOpenEditIncome = (income: IncomeEntry) => {
+    setEditingExpense(null);
+    setEditingIncome(income);
+    setFormInitialMode('income');
     setFormOpen(true);
   };
 
@@ -377,7 +390,7 @@ export default function App() {
       setExpenses((prev) => [newExpense, ...prev]);
       setSplits((prev) => [newSplit, ...prev]);
       awardProgress({ xpGain: 20, touchStreak: true, extraBadges: ['bill_splitter'] });
-      notify(`Split logged! +20 XP earned.`);
+      notify('Split logged & deducted from wallet! +20 XP');
     } else {
       const now = Date.now();
       const newExpense: Expense = {
@@ -391,30 +404,84 @@ export default function App() {
       };
       setExpenses((prev) => [newExpense, ...prev]);
       awardProgress({ xpGain: 15, touchStreak: true });
-      notify('Expense added! +15 XP');
+      notify('Expense saved & deducted from wallet! +15 XP');
     }
 
     setFormOpen(false);
     setEditingExpense(null);
   };
 
-  const handleConfirmDelete = () => {
+  const handleSaveIncome = (data: {
+    amount: number;
+    source: IncomeSource;
+    date: string;
+    note: string;
+    paymentMethod: PaymentMethod;
+  }) => {
+    if (editingIncome) {
+      setIncomes((prev) =>
+        prev.map((item) =>
+          item.id === editingIncome.id
+            ? {
+                ...item,
+                amount: data.amount,
+                source: data.source,
+                date: data.date,
+                note: data.note,
+                paymentMethod: data.paymentMethod,
+              }
+            : item
+        )
+      );
+      notify('Wallet top-up updated.');
+    } else {
+      const now = Date.now();
+      const newIncome: IncomeEntry = {
+        id: `inc-${now}-${Math.random().toString(36).slice(2, 6)}`,
+        amount: data.amount,
+        source: data.source,
+        date: data.date,
+        note: data.note,
+        paymentMethod: data.paymentMethod,
+        createdAt: now,
+      };
+      setIncomes((prev) => [newIncome, ...prev]);
+      awardProgress({ xpGain: 10, touchStreak: true });
+      notify('Money added to your wallet! +10 XP');
+    }
+
+    setFormOpen(false);
+    setEditingIncome(null);
+  };
+
+  const handleConfirmDeleteExpense = () => {
     if (!deletingExpense) return;
     setExpenses((prev) => prev.filter((e) => e.id !== deletingExpense.id));
     setDeletingExpense(null);
-    notify('Expense deleted.', 'info');
+    notify('Expense removed & refunded to wallet.', 'info');
+  };
+
+  const handleConfirmDeleteIncome = () => {
+    if (!deletingIncome) return;
+    setIncomes((prev) => prev.filter((i) => i.id !== deletingIncome.id));
+    setDeletingIncome(null);
+    notify('Inward money entry deleted.', 'info');
   };
 
   const handleClearSampleData = () => {
     setExpenses((prev) => prev.filter((e) => !e.id.startsWith('sample-exp-')));
-    setSplits((prev) => prev.filter((s) => !s.id.startsWith('split-1') && !s.id.startsWith('split-2')));
+    setIncomes((prev) => prev.filter((i) => !i.id.startsWith('sample-inc-')));
+    setSplits((prev) =>
+      prev.filter((s) => !s.id.startsWith('split-1') && !s.id.startsWith('split-2'))
+    );
     setRecurring((prev) => prev.filter((r) => !r.id.startsWith('rec-')));
     setHasSampleData(false);
-    notify('Sample data cleared. Ready for your real expenses.', 'info');
+    notify('Sample data cleared. Ready for your real wallet & expenses.', 'info');
   };
 
   const handleResetAllData = () => {
     setExpenses([]);
+    setIncomes([]);
     setCategories(DEFAULT_CATEGORIES);
     setBudget(EMPTY_BUDGET);
     setSavingsGoal(null);
@@ -559,24 +626,23 @@ export default function App() {
       .join('') || 'ST';
 
   return (
-    <div className="min-h-screen bg-[#F5F3FF]/60 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex">
+    <div className="min-h-[100dvh] w-full max-w-full overflow-x-hidden touch-pan-y bg-[#F6F5FA] text-slate-900 flex">
       {/* Desktop Sidebar */}
-      <aside className="hidden md:flex md:flex-col md:w-64 md:fixed md:inset-y-0 border-r border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 z-30">
-        <div className="px-5 h-16 flex items-center gap-2.5 border-b border-slate-100 dark:border-slate-800">
+      <aside className="hidden md:flex md:flex-col md:w-64 md:fixed md:inset-y-0 border-r border-slate-200/80 bg-white z-30">
+        <div className="px-5 h-16 flex items-center gap-2.5 border-b border-slate-100">
           <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#7C3AED] to-[#A855F7] text-white flex items-center justify-center shrink-0 shadow-sm">
             <Wallet className="w-5 h-5" />
           </div>
-          <span className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap">
+          <span className="text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap">
             StudentSpend
           </span>
         </div>
 
-        {/* User Profile Pill in Sidebar */}
         <div className="px-4 pt-4 pb-2">
           <button
             type="button"
             onClick={() => setActiveTab('settings')}
-            className="w-full rounded-2xl bg-[#F8F7FC] dark:bg-slate-800/70 border border-purple-100 dark:border-slate-800 p-3 flex items-center gap-3 text-left hover:border-violet-300 transition-colors"
+            className="w-full rounded-2xl bg-[#F8F7FC] border border-purple-100 p-3 flex items-center gap-3 text-left hover:border-violet-300 transition-colors"
           >
             <div
               className={`w-10 h-10 rounded-full bg-gradient-to-br ${avatarPreset.bg} text-white font-bold text-xs flex items-center justify-center shrink-0`}
@@ -584,24 +650,30 @@ export default function App() {
               {initials}
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
-                {profile.name}
-              </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+              <p className="text-sm font-bold text-slate-900 truncate">{profile.name}</p>
+              <p className="text-[11px] text-slate-500 truncate">
                 {gamification.currentStreak}d streak · {gamification.xp} XP
               </p>
             </div>
           </button>
         </div>
 
-        <div className="px-4 py-2">
+        <div className="px-4 py-2 grid grid-cols-2 gap-2">
           <button
             type="button"
-            onClick={handleOpenQuickAdd}
-            className="w-full min-h-[46px] rounded-2xl bg-gradient-to-r from-[#7C3AED] to-[#8B5CF6] hover:opacity-95 active:scale-[0.99] text-white text-sm font-bold flex items-center justify-center gap-2 shadow-md shadow-violet-500/20 transition-all"
+            onClick={() => handleOpenQuickAdd('expense')}
+            className="min-h-[44px] rounded-2xl bg-gradient-to-r from-[#7C3AED] to-[#8B5CF6] hover:opacity-95 text-white text-xs font-bold flex items-center justify-center gap-1 shadow-sm transition-all"
           >
             <Plus className="w-4 h-4" />
-            Add Expense
+            Expense
+          </button>
+          <button
+            type="button"
+            onClick={() => handleOpenQuickAdd('income')}
+            className="min-h-[44px] rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1 shadow-sm transition-all"
+          >
+            <Plus className="w-4 h-4" />
+            Money
           </button>
         </div>
 
@@ -616,8 +688,8 @@ export default function App() {
                 onClick={() => setActiveTab(item.id)}
                 className={`w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-sm font-semibold transition-colors whitespace-nowrap ${
                   active
-                    ? 'bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300'
-                    : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-slate-100'
+                    ? 'bg-violet-50 text-violet-700'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" />
@@ -627,27 +699,15 @@ export default function App() {
           })}
         </nav>
 
-        <div className="p-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
+        <div className="p-4 border-t border-slate-100">
           <PWAInstallButton />
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="w-full min-h-[42px] flex items-center justify-between px-3 py-2 rounded-2xl bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors"
-          >
-            <span>{theme === 'dark' ? 'Dark mode' : 'Light mode'}</span>
-            {theme === 'dark' ? (
-              <Moon className="w-4 h-4 text-violet-400" />
-            ) : (
-              <Sun className="w-4 h-4 text-amber-500" />
-            )}
-          </button>
         </div>
       </aside>
 
       {/* Main Content Wrapper */}
-      <div className="flex-1 md:pl-64 flex flex-col min-h-screen w-full">
-        {/* Mobile Sticky Top App Bar (compact 52px) */}
-        <header className="sticky top-0 z-20 md:hidden h-13 px-4 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+      <div className="flex-1 md:pl-64 flex flex-col min-h-[100dvh] w-full max-w-full overflow-x-hidden">
+        {/* Mobile Fixed/Sticky Top App Bar */}
+        <header className="sticky top-0 z-20 md:hidden h-13 px-4 bg-white/95 backdrop-blur-md border-b border-slate-200/80 flex items-center justify-between">
           <div className="flex items-center gap-2 min-w-0">
             <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-[#7C3AED] to-[#A855F7] text-white flex items-center justify-center shrink-0">
               <Wallet className="w-4 h-4" />
@@ -664,19 +724,11 @@ export default function App() {
               aria-label="Report and insights"
               className={`min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center ${
                 activeTab === 'insights'
-                  ? 'bg-violet-50 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400'
-                  : 'text-slate-600 dark:text-slate-300'
+                  ? 'bg-violet-50 text-violet-600'
+                  : 'text-slate-600'
               }`}
             >
               <BarChart3 className="w-5 h-5" />
-            </button>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label="Toggle light or dark mode"
-              className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-slate-600 dark:text-slate-300"
-            >
-              {theme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
             </button>
             <button
               type="button"
@@ -684,8 +736,8 @@ export default function App() {
               aria-label="Settings and profile"
               className={`min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center ${
                 activeTab === 'settings'
-                  ? 'bg-violet-50 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400'
-                  : 'text-slate-600 dark:text-slate-300'
+                  ? 'bg-violet-50 text-violet-600'
+                  : 'text-slate-600'
               }`}
             >
               <Settings className="w-5 h-5" />
@@ -696,30 +748,31 @@ export default function App() {
         {/* Desktop Page Header */}
         <div className="hidden md:flex items-center justify-between px-8 pt-7 pb-2 max-w-6xl w-full mx-auto">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
               {pageMeta.title}
             </h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-              {pageMeta.subtitle}
-            </p>
+            <p className="text-sm text-slate-500 mt-0.5">{pageMeta.subtitle}</p>
           </div>
 
           <button
             type="button"
             onClick={() => setActiveTab('games')}
-            className="min-h-[40px] inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-purple-200 dark:border-slate-800 text-xs font-bold text-violet-700 dark:text-violet-300 shadow-sm hover:border-violet-400 transition-colors"
+            className="min-h-[40px] inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-purple-200 text-xs font-bold text-violet-700 shadow-sm hover:border-violet-400 transition-colors"
           >
             <Flame className="w-4 h-4 text-orange-500" />
-            <span className="tabular-nums">{gamification.currentStreak}d streak · {gamification.xp} XP</span>
+            <span className="tabular-nums">
+              {gamification.currentStreak}d streak · {gamification.xp} XP
+            </span>
           </button>
         </div>
 
-        {/* Main Scrollable Page Content */}
-        <main className="flex-1 px-4 sm:px-6 md:px-8 pt-4 md:pt-4 pb-28 md:pb-12 max-w-6xl w-full mx-auto">
+        {/* Main Scrollable Viewport */}
+        <main className="flex-1 px-4 sm:px-6 md:px-8 pt-4 md:pt-4 pb-28 md:pb-12 max-w-6xl w-full mx-auto overflow-x-hidden">
           {activeTab === 'dashboard' && (
             <Dashboard
               profile={profile}
               expenses={expenses}
+              incomes={incomes}
               categories={categories}
               budget={budget}
               gamification={gamification}
@@ -731,7 +784,7 @@ export default function App() {
               onApplyDueRecurring={handleApplyDueRecurring}
               onNavigate={setActiveTab}
               onQuickAdd={handleOpenQuickAdd}
-              onEditExpense={handleOpenEdit}
+              onEditExpense={handleOpenEditExpense}
               onDeleteExpense={setDeletingExpense}
             />
           )}
@@ -739,11 +792,14 @@ export default function App() {
           {activeTab === 'transactions' && (
             <TransactionsPage
               expenses={expenses}
+              incomes={incomes}
               categories={categories}
               splits={splits}
               currencyCode={currencyCode}
-              onEditExpense={handleOpenEdit}
+              onEditExpense={handleOpenEditExpense}
               onDeleteExpense={setDeletingExpense}
+              onEditIncome={handleOpenEditIncome}
+              onDeleteIncome={setDeletingIncome}
               onToggleSplitSettled={handleToggleSplitSettled}
               onDeleteSplit={handleDeleteSplit}
               onQuickAdd={handleOpenQuickAdd}
@@ -789,13 +845,11 @@ export default function App() {
           {activeTab === 'settings' && (
             <SettingsPage
               profile={profile}
-              theme={theme}
               currencyCode={currencyCode}
               categories={categories}
               expenses={expenses}
               hasSampleData={hasSampleData}
               onUpdateProfile={setProfile}
-              onToggleTheme={toggleTheme}
               onChangeCurrency={setCurrencyCode}
               onAddCategory={handleAddCategory}
               onDeleteCategory={handleDeleteCategory}
@@ -811,26 +865,26 @@ export default function App() {
       {/* Desktop Floating "+" Quick Add Button */}
       <button
         type="button"
-        onClick={handleOpenQuickAdd}
-        aria-label="Add expense"
+        onClick={() => handleOpenQuickAdd('expense')}
+        aria-label="Add expense or money"
         className="hidden md:flex fixed z-30 right-8 bottom-8 w-14 h-14 rounded-full bg-gradient-to-br from-[#7C3AED] to-[#A855F7] hover:scale-105 active:scale-95 text-white shadow-xl shadow-violet-600/35 items-center justify-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2"
       >
         <Plus className="w-6 h-6" />
       </button>
 
-      {/* Mobile Fixed Bottom Navigation Bar with Centered Floating Purple "+" FAB (matching reference UI) */}
+      {/* Fixed Rock-Solid Mobile Bottom Navigation Footer with Centered Purple "+" */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed bottom-0 left-0 right-0 z-30 md:hidden bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800 pb-safe"
+        className="fixed bottom-0 inset-x-0 z-40 md:hidden bg-white border-t border-slate-200/90 shadow-[0_-6px_24px_rgba(15,23,42,0.06)] pb-safe transform-gpu select-none touch-manipulation"
       >
-        <div className="grid grid-cols-5 items-center h-[62px] relative px-1">
+        <div className="grid grid-cols-5 items-center h-16 px-1">
           <button
             type="button"
             onClick={() => setActiveTab('dashboard')}
-            className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] transition-colors ${
+            className={`flex flex-col items-center justify-center gap-0.5 min-h-[48px] transition-colors ${
               activeTab === 'dashboard'
-                ? 'text-slate-900 dark:text-white font-bold'
-                : 'text-slate-400 dark:text-slate-500'
+                ? 'text-violet-700 font-bold'
+                : 'text-slate-400'
             }`}
           >
             <LayoutDashboard className="w-5 h-5" />
@@ -840,23 +894,23 @@ export default function App() {
           <button
             type="button"
             onClick={() => setActiveTab('transactions')}
-            className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] transition-colors ${
+            className={`flex flex-col items-center justify-center gap-0.5 min-h-[48px] transition-colors ${
               activeTab === 'transactions'
-                ? 'text-slate-900 dark:text-white font-bold'
-                : 'text-slate-400 dark:text-slate-500'
+                ? 'text-violet-700 font-bold'
+                : 'text-slate-400'
             }`}
           >
             <ArrowLeftRight className="w-5 h-5" />
             <span className="text-[10px] leading-tight whitespace-nowrap">History</span>
           </button>
 
-          {/* Center Floating Purple "+" FAB */}
+          {/* Center Fixed Purple "+" Button */}
           <div className="flex items-center justify-center">
             <button
               type="button"
-              onClick={handleOpenQuickAdd}
-              aria-label="Add expense"
-              className="-mt-6 w-14 h-14 rounded-full bg-gradient-to-br from-[#8B5CF6] to-[#A855F7] active:scale-95 text-white shadow-lg shadow-violet-500/40 border-4 border-white dark:border-slate-900 flex items-center justify-center transition-transform"
+              onClick={() => handleOpenQuickAdd('expense')}
+              aria-label="Add expense or money"
+              className="-mt-6 w-14 h-14 rounded-full bg-gradient-to-br from-[#7C3AED] to-[#A855F7] active:scale-95 text-white shadow-lg shadow-violet-500/40 border-4 border-white flex items-center justify-center transition-transform"
             >
               <Plus className="w-6 h-6" />
             </button>
@@ -865,10 +919,10 @@ export default function App() {
           <button
             type="button"
             onClick={() => setActiveTab('budget')}
-            className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] transition-colors ${
+            className={`flex flex-col items-center justify-center gap-0.5 min-h-[48px] transition-colors ${
               activeTab === 'budget'
-                ? 'text-slate-900 dark:text-white font-bold'
-                : 'text-slate-400 dark:text-slate-500'
+                ? 'text-violet-700 font-bold'
+                : 'text-slate-400'
             }`}
           >
             <PiggyBank className="w-5 h-5" />
@@ -878,10 +932,10 @@ export default function App() {
           <button
             type="button"
             onClick={() => setActiveTab('games')}
-            className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] transition-colors ${
+            className={`flex flex-col items-center justify-center gap-0.5 min-h-[48px] transition-colors ${
               activeTab === 'games'
-                ? 'text-violet-600 dark:text-violet-400 font-bold'
-                : 'text-slate-400 dark:text-slate-500'
+                ? 'text-violet-700 font-bold'
+                : 'text-slate-400'
             }`}
           >
             <Gamepad2 className="w-5 h-5" />
@@ -890,43 +944,62 @@ export default function App() {
         </div>
       </nav>
 
-      {/* Quick Add / Edit Expense Modal */}
+      {/* Quick Add / Edit Expense & Inward Money Modal */}
       <ExpenseForm
         open={formOpen}
+        initialMode={formInitialMode}
         categories={categories}
         currencyCode={currencyCode}
         initialExpense={editingExpense}
+        initialIncome={editingIncome}
         onClose={() => {
           setFormOpen(false);
           setEditingExpense(null);
+          setEditingIncome(null);
         }}
-        onSave={handleSaveExpense}
+        onSaveExpense={handleSaveExpense}
+        onSaveIncome={handleSaveIncome}
       />
 
-      {/* Delete Confirmation Modal */}
+      {/* Delete Expense Confirmation Modal */}
       <ConfirmDialog
         open={!!deletingExpense}
         title="Delete Expense"
         description={
           deletingExpense
-            ? `Are you sure you want to remove "${
+            ? `Remove "${
                 deletingExpense.note ||
                 categories.find((c) => c.id === deletingExpense.categoryId)?.name ||
                 'this expense'
-              }"?`
+              }"? Its amount will be restored to your wallet balance.`
             : ''
         }
         confirmLabel="Delete"
         destructive
-        onConfirm={handleConfirmDelete}
+        onConfirm={handleConfirmDeleteExpense}
         onCancel={() => setDeletingExpense(null)}
+      />
+
+      {/* Delete Inward Money Confirmation Modal */}
+      <ConfirmDialog
+        open={!!deletingIncome}
+        title="Delete Inward Money"
+        description={
+          deletingIncome
+            ? `Remove "${deletingIncome.note || deletingIncome.source}"? Your wallet balance will update automatically.`
+            : ''
+        }
+        confirmLabel="Delete"
+        destructive
+        onConfirm={handleConfirmDeleteIncome}
+        onCancel={() => setDeletingIncome(null)}
       />
 
       {/* Reset All Data Confirmation Modal */}
       <ConfirmDialog
         open={resetConfirmOpen}
         title="Reset All Data?"
-        description="This will permanently erase all expenses, budgets, savings goals, streaks, badges, custom categories, and split bills stored in this browser."
+        description="This will permanently erase your wallet money, expenses, budgets, savings goals, streaks, badges, custom categories, and split bills stored in this browser."
         confirmLabel="Reset everything"
         destructive
         onConfirm={handleResetAllData}

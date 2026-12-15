@@ -1,13 +1,15 @@
 import {
   AlertTriangle,
+  ArrowDownLeft,
   ArrowRight,
+  ArrowUpRight,
   Calendar,
   CalendarClock,
   ChevronRight,
   Flame,
   PiggyBank,
+  Plus,
   Sparkles,
-  TrendingDown,
   Wallet,
   X,
 } from 'lucide-react';
@@ -20,12 +22,14 @@ import {
   CurrencyCode,
   Expense,
   GamificationState,
+  IncomeEntry,
   RecurringExpense,
   UserProfile,
 } from '../types/expense';
 import {
   formatCurrency,
   formatMonthLabel,
+  formatShortDate,
   getMonthKey,
   getStartOfWeekISO,
   getTodayISO,
@@ -38,6 +42,7 @@ import { WeeklyBarChart } from './WeeklyBarChart';
 interface DashboardProps {
   profile: UserProfile;
   expenses: Expense[];
+  incomes: IncomeEntry[];
   categories: Category[];
   budget: BudgetConfig;
   gamification: GamificationState;
@@ -48,18 +53,22 @@ interface DashboardProps {
   onClearSampleData: () => void;
   onApplyDueRecurring: () => void;
   onNavigate: (tab: AppTab) => void;
-  onQuickAdd: () => void;
+  onQuickAdd: (mode?: 'expense' | 'income') => void;
   onEditExpense: (expense: Expense) => void;
   onDeleteExpense: (expense: Expense) => void;
 }
 
 /**
- * StudentSpend Dashboard styled with the purple-gradient hero card,
- * soft rounded summary cards, dark insight/streak bar, and vibrant charts.
+ * StudentSpend Home Dashboard:
+ * - Purple gradient Wallet Balance hero card with "+ Add Money" button
+ * - "Your Money" 4-card grid: Wallet Inward (+), Today's Spend, This Month Spend, Budget Left
+ * - Obsidian Streak & XP action bar
+ * - Monthly budget progress bar, Doughnut & 7-day Bar charts, and Recent Activity
  */
 export const Dashboard: React.FC<DashboardProps> = ({
   profile,
   expenses,
+  incomes,
   categories,
   budget,
   gamification,
@@ -78,6 +87,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const currentMonthKey = getMonthKey();
   const monthLabel = formatMonthLabel(currentMonthKey);
 
+  // Live Wallet Balance = Total Inward Money - Total Expenses
+  const totalInward = incomes.reduce((sum, inc) => sum + inc.amount, 0);
+  const totalOutward = expenses.reduce((sum, exp) => sum + exp.amount, 0);
+  const walletBalance = totalInward - totalOutward;
+
   const todayTotal = expenses
     .filter((e) => e.date === todayISO)
     .reduce((sum, e) => sum + e.amount, 0);
@@ -88,11 +102,19 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   const monthExpenses = expenses.filter((e) => e.date.startsWith(currentMonthKey));
   const monthTotal = monthExpenses.reduce((sum, e) => sum + e.amount, 0);
+  const monthInward = incomes
+    .filter((i) => i.date.startsWith(currentMonthKey))
+    .reduce((sum, i) => sum + i.amount, 0);
+
   const remainingBudget = budget.monthlyLimit - monthTotal;
 
   const recentFive = [...expenses]
     .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt)
     .slice(0, 5);
+
+  const recentIncomes = [...incomes]
+    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt)
+    .slice(0, 2);
 
   const monthByCat = new Map<string, number>();
   for (const e of monthExpenses) {
@@ -125,10 +147,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* Purple Gradient Hero Card (matching reference Screen 1) */}
+      {/* Purple Gradient Wallet Hero Card */}
       <div className="rounded-[28px] bg-gradient-to-br from-[#6D28D9] via-[#8B5CF6] to-[#A78BFA] p-5 sm:p-6 text-white shadow-xl shadow-violet-500/20">
         {/* Top Row: Avatar + Name, Month Label, Streak Chip */}
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => onNavigate('settings')}
@@ -156,28 +178,33 @@ export const Dashboard: React.FC<DashboardProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('games')}
-            className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/20 hover:bg-white/30 backdrop-blur-md text-xs font-bold text-white transition-colors shrink-0"
+            className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/20 hover:bg-white/30 backdrop-blur-md text-xs font-bold text-white transition-colors shrink-0"
             title="View streak, badges, and games"
           >
             <Flame className="w-4 h-4 text-amber-300" />
-            <span className="tabular-nums">{gamification.currentStreak}d streak</span>
+            <span className="tabular-nums">{gamification.currentStreak}d</span>
           </button>
         </div>
 
-        {/* Hero Balance Display */}
-        <div className="mt-6 mb-2 text-center">
+        {/* Hero Wallet Balance Display */}
+        <div className="mt-5 mb-2 text-center">
           <p className="text-xs font-medium text-purple-100">
-            {budget.monthlyLimit > 0 ? 'Budget Remaining' : 'Spent This Month'}
+            Wallet Balance Left
           </p>
           <p className="mt-1 text-3xl sm:text-4xl font-bold tracking-tight tabular-nums">
-            {budget.monthlyLimit > 0
-              ? formatCurrency(remainingBudget, currencyCode)
-              : formatCurrency(monthTotal, currencyCode)}
+            {formatCurrency(walletBalance, currencyCode)}
           </p>
-          <div className="mt-2.5 inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/15 backdrop-blur-md text-xs font-medium text-purple-50 tabular-nums">
-            <span>
-              Spent {formatCurrency(monthTotal, currencyCode)} of{' '}
-              {formatCurrency(budget.monthlyLimit, currencyCode)}
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => onQuickAdd('income')}
+              className="min-h-[38px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-white text-violet-700 hover:bg-purple-50 text-xs font-bold shadow-sm transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Add Money
+            </button>
+            <span className="inline-flex items-center px-3.5 py-1.5 rounded-full bg-white/15 backdrop-blur-md text-xs font-medium text-purple-50 tabular-nums">
+              Week spend: {formatCurrency(weekTotal, currencyCode)}
             </span>
           </div>
         </div>
@@ -185,17 +212,17 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
       {/* Sample Data / Recurring / Budget Warning Banners */}
       {hasSampleData && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-900/70 px-4 py-3">
-          <div className="flex items-center gap-2.5 text-sm text-violet-900 dark:text-violet-200">
-            <Sparkles className="w-4 h-4 text-violet-600 dark:text-violet-400 shrink-0" />
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-violet-50 border border-violet-200 px-4 py-3">
+          <div className="flex items-center gap-2.5 text-sm text-violet-900">
+            <Sparkles className="w-4 h-4 text-violet-600 shrink-0" />
             <span>
-              Sample student expenses are loaded so you can explore the charts.
+              Sample wallet money &amp; student expenses are loaded so you can explore right away.
             </span>
           </div>
           <button
             type="button"
             onClick={onClearSampleData}
-            className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-violet-200 dark:border-violet-800 text-xs font-semibold text-violet-700 dark:text-violet-300 hover:bg-violet-50 transition-colors whitespace-nowrap"
+            className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-violet-200 text-xs font-semibold text-violet-700 hover:bg-violet-50 transition-colors whitespace-nowrap"
           >
             <X className="w-3.5 h-3.5" />
             Clear sample data
@@ -204,9 +231,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
       )}
 
       {dueRecurringCount > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-900/70 px-4 py-3">
-          <div className="flex items-center gap-2.5 text-sm text-sky-900 dark:text-sky-200">
-            <CalendarClock className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" />
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-sky-50 border border-sky-200 px-4 py-3">
+          <div className="flex items-center gap-2.5 text-sm text-sky-900">
+            <CalendarClock className="w-4 h-4 text-sky-600 shrink-0" />
             <span>
               {dueRecurringCount} recurring monthly {dueRecurringCount === 1 ? 'bill is' : 'bills are'} due.
             </span>
@@ -226,8 +253,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
           role="status"
           className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 ${
             overallPct >= 100 || categoryWarnings.some((w) => w.pct >= 100)
-              ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900/70 text-rose-900 dark:text-rose-200'
-              : 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900/70 text-amber-900 dark:text-amber-200'
+              ? 'bg-rose-50 border-rose-200 text-rose-900'
+              : 'bg-amber-50 border-amber-200 text-amber-900'
           }`}
         >
           <div className="flex items-center gap-2.5 text-sm">
@@ -250,16 +277,14 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </div>
       )}
 
-      {/* "Your Money" 4-Card Summary Grid */}
-      <section className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 space-y-4">
+      {/* "Your Money" 4-Card Summary Grid (Income/Inward + Expenses + Today + Budget Left) */}
+      <section className="rounded-3xl bg-white border border-slate-200/80 p-5 space-y-4 shadow-sm">
         <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
-            Your Money
-          </h2>
+          <h2 className="text-base font-bold text-slate-900">Your Money</h2>
           <button
             type="button"
             onClick={() => onNavigate('insights')}
-            className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+            className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-slate-100 text-xs font-semibold text-slate-700 hover:bg-slate-200 transition-colors"
           >
             Details
             <ChevronRight className="w-3.5 h-3.5" />
@@ -267,54 +292,44 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </div>
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="rounded-2xl bg-[#F8F9FC] dark:bg-slate-800/60 p-4 border border-slate-100 dark:border-slate-800">
-            <div className="w-9 h-9 rounded-xl bg-sky-100 dark:bg-sky-950/70 text-sky-600 dark:text-sky-400 flex items-center justify-center mb-3">
-              <Wallet className="w-4 h-4" />
+          <div className="rounded-2xl bg-[#F8F9FC] p-4 border border-slate-100">
+            <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center mb-3">
+              <ArrowDownLeft className="w-4 h-4" />
             </div>
-            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              Today&apos;s Spend
-            </p>
-            <p className="mt-1 text-lg sm:text-xl font-bold tabular-nums text-slate-900 dark:text-slate-100 truncate">
-              {formatCurrency(todayTotal, currencyCode)}
+            <p className="text-xs font-medium text-slate-500">Inward (Month)</p>
+            <p className="mt-1 text-lg sm:text-xl font-bold tabular-nums text-emerald-600 truncate">
+              +{formatCurrency(monthInward, currencyCode)}
             </p>
           </div>
 
-          <div className="rounded-2xl bg-[#F8F9FC] dark:bg-slate-800/60 p-4 border border-slate-100 dark:border-slate-800">
-            <div className="w-9 h-9 rounded-xl bg-violet-100 dark:bg-violet-950/70 text-violet-600 dark:text-violet-400 flex items-center justify-center mb-3">
-              <Calendar className="w-4 h-4" />
+          <div className="rounded-2xl bg-[#F8F9FC] p-4 border border-slate-100">
+            <div className="w-9 h-9 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center mb-3">
+              <ArrowUpRight className="w-4 h-4" />
             </div>
-            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              This Week
-            </p>
-            <p className="mt-1 text-lg sm:text-xl font-bold tabular-nums text-slate-900 dark:text-slate-100 truncate">
-              {formatCurrency(weekTotal, currencyCode)}
-            </p>
-          </div>
-
-          <div className="rounded-2xl bg-[#F8F9FC] dark:bg-slate-800/60 p-4 border border-slate-100 dark:border-slate-800">
-            <div className="w-9 h-9 rounded-xl bg-orange-100 dark:bg-orange-950/70 text-orange-600 dark:text-orange-400 flex items-center justify-center mb-3">
-              <TrendingDown className="w-4 h-4" />
-            </div>
-            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              This Month
-            </p>
-            <p className="mt-1 text-lg sm:text-xl font-bold tabular-nums text-slate-900 dark:text-slate-100 truncate">
+            <p className="text-xs font-medium text-slate-500">Spent (Month)</p>
+            <p className="mt-1 text-lg sm:text-xl font-bold tabular-nums text-slate-900 truncate">
               {formatCurrency(monthTotal, currencyCode)}
             </p>
           </div>
 
-          <div className="rounded-2xl bg-[#F8F9FC] dark:bg-slate-800/60 p-4 border border-slate-100 dark:border-slate-800">
-            <div className="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-950/70 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-3">
+          <div className="rounded-2xl bg-[#F8F9FC] p-4 border border-slate-100">
+            <div className="w-9 h-9 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center mb-3">
+              <Calendar className="w-4 h-4" />
+            </div>
+            <p className="text-xs font-medium text-slate-500">Today&apos;s Spend</p>
+            <p className="mt-1 text-lg sm:text-xl font-bold tabular-nums text-slate-900 truncate">
+              {formatCurrency(todayTotal, currencyCode)}
+            </p>
+          </div>
+
+          <div className="rounded-2xl bg-[#F8F9FC] p-4 border border-slate-100">
+            <div className="w-9 h-9 rounded-xl bg-violet-100 text-violet-600 flex items-center justify-center mb-3">
               <PiggyBank className="w-4 h-4" />
             </div>
-            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              Budget Left
-            </p>
+            <p className="text-xs font-medium text-slate-500">Budget Left</p>
             <p
               className={`mt-1 text-lg sm:text-xl font-bold tabular-nums truncate ${
-                remainingBudget < 0
-                  ? 'text-rose-600 dark:text-rose-400'
-                  : 'text-emerald-600 dark:text-emerald-400'
+                remainingBudget < 0 ? 'text-rose-600' : 'text-violet-700'
               }`}
             >
               {formatCurrency(remainingBudget, currencyCode)}
@@ -322,11 +337,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </div>
         </div>
 
-        {/* Obsidian Action Bar (matching "Your insight is ready" bar in Screen 1) */}
+        {/* Obsidian Streak & Games Bar */}
         <button
           type="button"
           onClick={() => onNavigate('games')}
-          className="w-full min-h-[52px] rounded-2xl bg-slate-950 dark:bg-slate-800 hover:bg-slate-900 dark:hover:bg-slate-700 text-white px-4 py-3 flex items-center justify-between gap-3 transition-colors"
+          className="w-full min-h-[52px] rounded-2xl bg-slate-950 hover:bg-slate-900 text-white px-4 py-3 flex items-center justify-between gap-3 transition-colors"
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <Sparkles className="w-4 h-4 text-violet-400 shrink-0" />
@@ -359,21 +374,62 @@ export const Dashboard: React.FC<DashboardProps> = ({
         <WeeklyBarChart expenses={expenses} currencyCode={currencyCode} />
       </div>
 
-      {/* Recent 5 Transactions */}
-      <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5">
+      {/* Recent Inward Money Top-ups (if any) */}
+      {recentIncomes.length > 0 && (
+        <div className="rounded-3xl bg-white border border-slate-200/80 p-5 shadow-sm">
+          <div className="flex items-center justify-between mb-3">
+            <div>
+              <h3 className="text-base font-bold text-slate-900">Recent Money Added</h3>
+              <p className="text-xs text-slate-500">Inward wallet top-ups</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onQuickAdd('income')}
+              className="min-h-[36px] inline-flex items-center gap-1 px-3 py-1 rounded-full bg-emerald-50 text-xs font-bold text-emerald-700 hover:bg-emerald-100 transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Add money
+            </button>
+          </div>
+          <div className="divide-y divide-slate-100">
+            {recentIncomes.map((inc) => (
+              <div
+                key={inc.id}
+                className="py-2.5 flex items-center justify-between gap-3"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+                    <Wallet className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-slate-900 truncate">
+                      {inc.note || `From ${inc.source}`}
+                    </p>
+                    <p className="text-xs text-slate-500 truncate">
+                      {inc.source} · {inc.paymentMethod} · {formatShortDate(inc.date)}
+                    </p>
+                  </div>
+                </div>
+                <span className="text-sm sm:text-base font-bold tabular-nums text-emerald-600 shrink-0">
+                  +{formatCurrency(inc.amount, currencyCode)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Recent 5 Expenses */}
+      <div className="rounded-3xl bg-white border border-slate-200/80 p-5 shadow-sm">
         <div className="flex items-center justify-between mb-3">
           <div>
-            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-              Transactions
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Your latest 5 entries
-            </p>
+            <h3 className="text-base font-bold text-slate-900">Recent Expenses</h3>
+            <p className="text-xs text-slate-500">Automatically deducted from wallet</p>
           </div>
           <button
             type="button"
             onClick={() => onNavigate('transactions')}
-            className="min-h-[38px] inline-flex items-center gap-1 px-3 py-1 rounded-full bg-violet-50 dark:bg-violet-950/60 text-xs font-semibold text-violet-700 dark:text-violet-300 hover:bg-violet-100 transition-colors"
+            className="min-h-[38px] inline-flex items-center gap-1 px-3 py-1 rounded-full bg-violet-50 text-xs font-semibold text-violet-700 hover:bg-violet-100 transition-colors"
           >
             View all
             <ArrowRight className="w-3.5 h-3.5" />
@@ -386,7 +442,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           currencyCode={currencyCode}
           onEdit={onEditExpense}
           onDelete={onDeleteExpense}
-          onQuickAdd={onQuickAdd}
+          onQuickAdd={() => onQuickAdd('expense')}
         />
       </div>
     </div>

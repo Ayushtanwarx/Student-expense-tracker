@@ -427,8 +427,9 @@ export const BudgetPage: React.FC<BudgetPageProps> = ({
               <input
                 id="monthly-budget-input"
                 type="number"
+                inputMode="decimal"
                 min="0"
-                step="100"
+                step="any"
                 value={monthlyInput}
                 onChange={(e) => setMonthlyInput(e.target.value)}
                 className="w-full min-h-[44px] rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 pl-8 pr-3 py-2 text-base font-bold tabular-nums text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-500"

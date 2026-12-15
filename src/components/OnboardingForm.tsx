@@ -8,13 +8,17 @@ interface OnboardingFormProps {
   initialBudget: number;
   currencyCode: CurrencyCode;
   onChangeCurrency: (code: CurrencyCode) => void;
-  onSaveProfile: (profile: UserProfile, monthlyBudget: number) => void;
+  onSaveProfile: (
+    profile: UserProfile,
+    monthlyBudget: number,
+    startingWalletAmount?: number
+  ) => void;
 }
 
 /**
  * First-run Student Profile & Onboarding screen.
- * Captures Name, Mobile Number, College/School, Course/Grade, and Monthly Budget,
- * then redirects directly into the main StudentSpend dashboard.
+ * Captures Name, Mobile Number, College/School, Course/Grade, Monthly Budget,
+ * and optional Starting Wallet Money, then redirects into the main dashboard.
  */
 export const OnboardingForm: React.FC<OnboardingFormProps> = ({
   initialProfile,
@@ -27,8 +31,8 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
   const [mobile, setMobile] = useState(initialProfile?.mobile ?? '');
   const [institution, setInstitution] = useState(initialProfile?.institution ?? '');
   const [courseOrGrade, setCourseOrGrade] = useState(initialProfile?.courseOrGrade ?? '');
-  const [email, setEmail] = useState(initialProfile?.email ?? '');
   const [monthlyBudgetStr, setMonthlyBudgetStr] = useState(String(initialBudget || 12000));
+  const [walletTopUpStr, setWalletTopUpStr] = useState('');
   const [avatarId, setAvatarId] = useState(initialProfile?.avatarId ?? AVATAR_PRESETS[0].id);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,6 +55,7 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
     const cleanMobile = mobile.replace(/[^\d+]/g, '').trim();
     const digitCount = cleanMobile.replace(/\D/g, '').length;
     const budgetNum = Number(monthlyBudgetStr);
+    const walletNum = walletTopUpStr.trim() ? Number(walletTopUpStr) : 0;
 
     if (cleanName.length < 2) {
       setError('Please enter your name (at least 2 characters).');
@@ -62,8 +67,13 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
       return;
     }
 
-    if (!Number.isFinite(budgetNum) || budgetNum <= 0) {
-      setError('Please enter a positive monthly budget amount.');
+    if (!monthlyBudgetStr.trim() || !Number.isFinite(budgetNum) || budgetNum <= 0) {
+      setError('Please enter a positive monthly budget amount (e.g., 20000).');
+      return;
+    }
+
+    if (walletTopUpStr.trim() && (!Number.isFinite(walletNum) || walletNum < 0)) {
+      setError('Starting wallet balance cannot be negative.');
       return;
     }
 
@@ -73,19 +83,19 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
         mobile: cleanMobile,
         institution: institution.trim() || 'Campus Student',
         courseOrGrade: courseOrGrade.trim() || 'Full-time Student',
-        email: email.trim() || undefined,
         avatarId,
         createdAt: initialProfile?.createdAt ?? Date.now(),
       },
-      Math.round(budgetNum)
+      Math.round(budgetNum),
+      walletNum > 0 ? Math.round(walletNum * 100) / 100 : undefined
     );
   };
 
   return (
-    <div className="min-h-screen bg-[#F5F3FF] dark:bg-slate-950 flex items-center justify-center p-4 sm:p-6">
-      <div className="w-full max-w-lg rounded-[32px] bg-white dark:bg-slate-900 border border-purple-100 dark:border-slate-800 shadow-2xl shadow-violet-500/10 overflow-hidden">
+    <div className="min-h-[100dvh] bg-[#F5F3FF] flex items-center justify-center p-4 sm:p-6 overflow-x-hidden">
+      <div className="w-full max-w-lg rounded-[32px] bg-white border border-purple-100 shadow-2xl shadow-violet-500/10 overflow-hidden">
         {/* Vibrant Purple Gradient Hero Banner */}
-        <div className="bg-gradient-to-br from-[#6D28D9] via-[#8B5CF6] to-[#A78BFA] px-6 pt-7 pb-8 text-white relative overflow-hidden">
+        <div className="bg-gradient-to-br from-[#6D28D9] via-[#8B5CF6] to-[#A78BFA] px-6 pt-7 pb-8 text-white">
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-xl bg-white/20 backdrop-blur-md flex items-center justify-center">
@@ -123,17 +133,17 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
                 Set up your student profile
               </h1>
               <p className="text-xs sm:text-sm text-purple-100/90 mt-0.5">
-                Personalize your expense dashboard, streaks, and monthly budget.
+                Personalize your wallet, expense dashboard, and streaks.
               </p>
             </div>
           </div>
         </div>
 
         {/* Profile Form */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="p-6 space-y-4">
           {/* Avatar Color Picker */}
           <div className="flex items-center justify-between gap-3 pb-1">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+            <span className="text-xs font-semibold text-slate-500">
               Pick your avatar style
             </span>
             <div className="flex items-center gap-2">
@@ -145,7 +155,7 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
                   aria-label={`Select ${preset.label} avatar`}
                   className={`w-7 h-7 rounded-full bg-gradient-to-br ${preset.bg} transition-transform ${
                     avatarId === preset.id
-                      ? 'ring-2 ring-offset-2 ring-violet-600 dark:ring-offset-slate-900 scale-110'
+                      ? 'ring-2 ring-offset-2 ring-violet-600 scale-110'
                       : 'opacity-75 hover:opacity-100'
                   }`}
                 />
@@ -158,7 +168,7 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
             <div>
               <label
                 htmlFor="profile-name"
-                className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5"
+                className="block text-xs font-semibold text-slate-600 mb-1.5"
               >
                 Full Name *
               </label>
@@ -167,7 +177,6 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
                 <input
                   id="profile-name"
                   type="text"
-                  required
                   maxLength={50}
                   placeholder="e.g., Aarav Sharma"
                   value={name}
@@ -175,7 +184,7 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
                     setName(e.target.value);
                     if (error) setError(null);
                   }}
-                  className="w-full min-h-[46px] rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 pl-10 pr-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                  className="w-full min-h-[46px] rounded-2xl border border-slate-200 bg-slate-50 pl-10 pr-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-500"
                 />
               </div>
             </div>
@@ -183,7 +192,7 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
             <div>
               <label
                 htmlFor="profile-mobile"
-                className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5"
+                className="block text-xs font-semibold text-slate-600 mb-1.5"
               >
                 Mobile Number *
               </label>
@@ -192,7 +201,6 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
                 <input
                   id="profile-mobile"
                   type="tel"
-                  required
                   inputMode="tel"
                   maxLength={16}
                   placeholder="e.g., 9876543210"
@@ -201,7 +209,7 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
                     setMobile(e.target.value);
                     if (error) setError(null);
                   }}
-                  className="w-full min-h-[46px] rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 pl-10 pr-3.5 py-2.5 text-sm tabular-nums text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                  className="w-full min-h-[46px] rounded-2xl border border-slate-200 bg-slate-50 pl-10 pr-3.5 py-2.5 text-sm tabular-nums text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-500"
                 />
               </div>
             </div>
@@ -212,7 +220,7 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
             <div>
               <label
                 htmlFor="profile-institution"
-                className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5"
+                className="block text-xs font-semibold text-slate-600 mb-1.5"
               >
                 College / School
               </label>
@@ -225,7 +233,7 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
                   placeholder="e.g., IIT Delhi / DPS"
                   value={institution}
                   onChange={(e) => setInstitution(e.target.value)}
-                  className="w-full min-h-[46px] rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 pl-10 pr-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                  className="w-full min-h-[46px] rounded-2xl border border-slate-200 bg-slate-50 pl-10 pr-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-500"
                 />
               </div>
             </div>
@@ -233,7 +241,7 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
             <div>
               <label
                 htmlFor="profile-course"
-                className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5"
+                className="block text-xs font-semibold text-slate-600 mb-1.5"
               >
                 Course / Class
               </label>
@@ -244,61 +252,72 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
                 placeholder="e.g., B.Tech 2nd Year"
                 value={courseOrGrade}
                 onChange={(e) => setCourseOrGrade(e.target.value)}
-                className="w-full min-h-[46px] rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                className="w-full min-h-[46px] rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-500"
               />
             </div>
           </div>
 
-          {/* Email & Monthly Budget */}
+          {/* Monthly Budget & Optional Starting Wallet Money */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <label
-                htmlFor="profile-email"
-                className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5"
-              >
-                Email (optional)
-              </label>
-              <input
-                id="profile-email"
-                type="email"
-                maxLength={80}
-                placeholder="student@college.edu"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full min-h-[46px] rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-500"
-              />
-            </div>
-
-            <div>
-              <label
                 htmlFor="profile-budget"
-                className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5"
+                className="block text-xs font-semibold text-slate-600 mb-1.5"
               >
                 Monthly Budget ({symbol}) *
               </label>
               <div className="relative">
-                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-violet-600 dark:text-violet-400">
+                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-violet-600">
                   {symbol}
                 </span>
                 <input
                   id="profile-budget"
                   type="number"
-                  required
+                  inputMode="decimal"
+                  step="any"
                   min="1"
-                  step="100"
+                  placeholder="20000"
                   value={monthlyBudgetStr}
                   onChange={(e) => {
                     setMonthlyBudgetStr(e.target.value);
                     if (error) setError(null);
                   }}
-                  className="w-full min-h-[46px] rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 pl-8 pr-3.5 py-2.5 text-sm font-bold tabular-nums text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                  className="w-full min-h-[46px] rounded-2xl border border-slate-200 bg-slate-50 pl-8 pr-3.5 py-2.5 text-sm font-bold tabular-nums text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="profile-wallet"
+                className="block text-xs font-semibold text-slate-600 mb-1.5"
+              >
+                Add to Wallet Now ({symbol})
+              </label>
+              <div className="relative">
+                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-emerald-600">
+                  {symbol}
+                </span>
+                <input
+                  id="profile-wallet"
+                  type="number"
+                  inputMode="decimal"
+                  step="any"
+                  min="0"
+                  placeholder="Optional (e.g., 500)"
+                  value={walletTopUpStr}
+                  onChange={(e) => {
+                    setWalletTopUpStr(e.target.value);
+                    if (error) setError(null);
+                  }}
+                  className="w-full min-h-[46px] rounded-2xl border border-slate-200 bg-slate-50 pl-8 pr-3.5 py-2.5 text-sm font-bold tabular-nums text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-500"
                 />
               </div>
             </div>
           </div>
 
           {error && (
-            <p role="alert" className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+            <p role="alert" className="text-xs font-semibold text-rose-600">
               {error}
             </p>
           )}
@@ -311,7 +330,7 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
             <ArrowRight className="w-4 h-4" />
           </button>
 
-          <p className="text-[11px] text-center text-slate-400 dark:text-slate-500">
+          <p className="text-[11px] text-center text-slate-400">
             Saved privately on your device · No login or password required
           </p>
         </form>

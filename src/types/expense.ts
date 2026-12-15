@@ -5,6 +5,14 @@
 
 export type PaymentMethod = 'UPI' | 'Cash' | 'Card';
 
+export type IncomeSource =
+  | 'Parents'
+  | 'Pocket Money'
+  | 'Scholarship'
+  | 'Part-time'
+  | 'Gift / Refund'
+  | 'Other';
+
 export type CurrencyCode = 'INR' | 'USD' | 'EUR' | 'GBP' | 'JPY';
 
 export interface CurrencyConfig {
@@ -55,7 +63,7 @@ export interface Category {
   id: string;
   name: string;
   icon: CategoryIconKey;
-  color: string; // Hex color used for charts and subtle icon accents
+  color: string;
   isCustom?: boolean;
 }
 
@@ -70,9 +78,22 @@ export interface Expense {
   recurringId?: string;
 }
 
+/**
+ * Inward money added to the student's wallet (e.g., from parents, scholarship, refund).
+ */
+export interface IncomeEntry {
+  id: string;
+  amount: number;
+  source: IncomeSource;
+  date: string; // YYYY-MM-DD
+  note: string;
+  paymentMethod: PaymentMethod;
+  createdAt: number;
+}
+
 export interface BudgetConfig {
   monthlyLimit: number;
-  categoryLimits: Record<string, number>; // categoryId -> monthly limit
+  categoryLimits: Record<string, number>;
 }
 
 export interface SavingsGoal {
@@ -88,8 +109,8 @@ export interface RecurringExpense {
   amount: number;
   categoryId: string;
   paymentMethod: PaymentMethod;
-  dayOfMonth: number; // 1 - 28
-  lastAppliedMonth?: string; // YYYY-MM
+  dayOfMonth: number;
+  lastAppliedMonth?: string;
   active: boolean;
 }
 
@@ -104,7 +125,7 @@ export interface SplitExpense {
   title: string;
   totalAmount: number;
   myShare: number;
-  date: string; // YYYY-MM-DD
+  date: string;
   categoryId: string;
   participants: SplitParticipant[];
   createdAt: number;
@@ -129,7 +150,7 @@ export interface BadgeDefinition {
 }
 
 export interface DailyChallenge {
-  date: string; // YYYY-MM-DD
+  date: string;
   title: string;
   rewardXp: number;
   completed: boolean;
@@ -139,7 +160,7 @@ export interface GamificationState {
   xp: number;
   currentStreak: number;
   longestStreak: number;
-  lastActiveDate: string | null; // YYYY-MM-DD
+  lastActiveDate: string | null;
   unlockedBadges: BadgeId[];
   dailyChallenge: DailyChallenge | null;
   quizHighScore: number;

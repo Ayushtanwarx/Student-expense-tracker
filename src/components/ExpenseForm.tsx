@@ -1,18 +1,27 @@
-import { Check, Users, X } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Check, Users, X } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
-import { CURRENCIES, PAYMENT_METHODS } from '../constants/defaults';
-import { Category, CurrencyCode, Expense, PaymentMethod } from '../types/expense';
+import { CURRENCIES, INCOME_SOURCES, PAYMENT_METHODS } from '../constants/defaults';
+import {
+  Category,
+  CurrencyCode,
+  Expense,
+  IncomeEntry,
+  IncomeSource,
+  PaymentMethod,
+} from '../types/expense';
 import { CategoryIcon } from '../utils/categoryIcons';
 import { getTodayISO, isValidISODate } from '../utils/formatters';
 
 interface ExpenseFormProps {
   open: boolean;
+  initialMode?: 'expense' | 'income';
   categories: Category[];
   currencyCode: CurrencyCode;
   initialExpense?: Expense | null;
+  initialIncome?: IncomeEntry | null;
   defaultCategoryId?: string;
   onClose: () => void;
-  onSave: (data: {
+  onSaveExpense: (data: {
     amount: number;
     categoryId: string;
     date: string;
@@ -20,25 +29,35 @@ interface ExpenseFormProps {
     paymentMethod: PaymentMethod;
     splitFriendNames?: string[];
   }) => void;
+  onSaveIncome: (data: {
+    amount: number;
+    source: IncomeSource;
+    date: string;
+    note: string;
+    paymentMethod: PaymentMethod;
+  }) => void;
 }
 
 /**
- * Fast 3-tap expense entry & editing modal.
- * Tap 1: "+" FAB opens modal with Amount focused.
- * Tap 2: Enter amount + optional category tap.
- * Tap 3: Tap Save Expense.
+ * Unified Quick-Action modal for logging an Expense (deducts from Wallet)
+ * or adding Inward Money (adds to Wallet, e.g. ₹100 from parents).
  */
 export const ExpenseForm: React.FC<ExpenseFormProps> = ({
   open,
+  initialMode = 'expense',
   categories,
   currencyCode,
   initialExpense,
+  initialIncome,
   defaultCategoryId = 'food',
   onClose,
-  onSave,
+  onSaveExpense,
+  onSaveIncome,
 }) => {
+  const [mode, setMode] = useState<'expense' | 'income'>(initialMode);
   const [amountStr, setAmountStr] = useState('');
   const [categoryId, setCategoryId] = useState(defaultCategoryId);
+  const [source, setSource] = useState<IncomeSource>('Parents');
   const [date, setDate] = useState(getTodayISO());
   const [note, setNote] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('UPI');
@@ -48,27 +67,39 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
 
   const amountInputRef = useRef<HTMLInputElement>(null);
   const currencySymbol = CURRENCIES[currencyCode]?.symbol ?? '₹';
+  const isEditing = !!(initialExpense || initialIncome);
 
   useEffect(() => {
     if (!open) return;
 
-    if (initialExpense) {
+    if (initialIncome) {
+      setMode('income');
+      setAmountStr(String(initialIncome.amount));
+      setSource(initialIncome.source);
+      setDate(initialIncome.date);
+      setNote(initialIncome.note);
+      setPaymentMethod(initialIncome.paymentMethod);
+    } else if (initialExpense) {
+      setMode('expense');
       setAmountStr(String(initialExpense.amount));
       setCategoryId(initialExpense.categoryId);
       setDate(initialExpense.date);
       setNote(initialExpense.note);
       setPaymentMethod(initialExpense.paymentMethod);
     } else {
+      setMode(initialMode);
       setAmountStr('');
       setCategoryId(
         categories.some((c) => c.id === defaultCategoryId)
           ? defaultCategoryId
           : categories[0]?.id ?? 'food'
       );
+      setSource('Parents');
       setDate(getTodayISO());
       setNote('');
       setPaymentMethod('UPI');
     }
+
     setSplitEnabled(false);
     setFriendNamesInput('');
     setError(null);
@@ -77,7 +108,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
       amountInputRef.current?.focus();
     }, 60);
     return () => clearTimeout(timer);
-  }, [open, initialExpense, defaultCategoryId, categories]);
+  }, [open, initialMode, initialExpense, initialIncome, defaultCategoryId, categories]);
 
   useEffect(() => {
     if (!open) return;
@@ -110,6 +141,17 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
       return;
     }
 
+    if (mode === 'income') {
+      onSaveIncome({
+        amount: Math.round(parsedAmount * 100) / 100,
+        source,
+        date,
+        note: note.trim(),
+        paymentMethod,
+      });
+      return;
+    }
+
     let splitFriendNames: string[] | undefined;
     if (splitEnabled && !initialExpense) {
       splitFriendNames = friendNamesInput
@@ -122,7 +164,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
       }
     }
 
-    onSave({
+    onSaveExpense({
       amount: Math.round(parsedAmount * 100) / 100,
       categoryId,
       date,
@@ -142,41 +184,84 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 border-t sm:border border-slate-200 dark:border-slate-800 shadow-2xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div className="w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl bg-white border-t sm:border border-slate-200 shadow-2xl max-h-[92dvh] flex flex-col overflow-hidden">
         {/* Mobile drag handle affordance */}
         <div className="sm:hidden pt-3 pb-1 flex justify-center">
-          <div className="w-10 h-1.5 rounded-full bg-slate-300 dark:bg-slate-700" />
+          <div className="w-10 h-1.5 rounded-full bg-slate-300" />
         </div>
 
         {/* Header */}
-        <div className="flex items-center justify-between px-5 sm:px-6 pt-3 sm:pt-5 pb-3 border-b border-slate-100 dark:border-slate-800">
-          <h2
-            id="expense-form-title"
-            className="text-lg font-semibold text-slate-900 dark:text-slate-100"
-          >
-            {initialExpense ? 'Edit Expense' : 'Quick Add Expense'}
+        <div className="flex items-center justify-between px-5 sm:px-6 pt-3 sm:pt-5 pb-3 border-b border-slate-100">
+          <h2 id="expense-form-title" className="text-lg font-bold text-slate-900">
+            {initialIncome
+              ? 'Edit Inward Money'
+              : initialExpense
+              ? 'Edit Expense'
+              : mode === 'income'
+              ? 'Add Money to Wallet'
+              : 'Quick Add Expense'}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close expense modal"
-            className="min-h-[44px] min-w-[44px] -mr-2 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            aria-label="Close modal"
+            className="min-h-[44px] min-w-[44px] -mr-2 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="overflow-y-auto px-5 sm:px-6 py-4 space-y-5">
+        <form onSubmit={handleSubmit} noValidate className="overflow-y-auto px-5 sm:px-6 py-4 space-y-4">
+          {/* Expense vs Add Money Switcher (when adding new) */}
+          {!isEditing && (
+            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-slate-100">
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('expense');
+                  setError(null);
+                }}
+                className={`min-h-[42px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                  mode === 'expense'
+                    ? 'bg-white text-rose-600 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <ArrowUpRight className="w-4 h-4" />
+                Spend (-)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('income');
+                  setError(null);
+                }}
+                className={`min-h-[42px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                  mode === 'income'
+                    ? 'bg-white text-emerald-600 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <ArrowDownLeft className="w-4 h-4" />
+                Add Money (+)
+              </button>
+            </div>
+          )}
+
           {/* Amount Input */}
           <div>
             <label
               htmlFor="expense-amount"
-              className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5"
+              className="block text-xs font-semibold text-slate-500 mb-1.5"
             >
-              Amount
+              {mode === 'income' ? 'Amount Received' : 'Amount Spent'}
             </label>
             <div className="relative flex items-center">
-              <span className="absolute left-4 text-2xl font-semibold text-slate-400 dark:text-slate-500 select-none">
+              <span
+                className={`absolute left-4 text-2xl font-bold select-none ${
+                  mode === 'income' ? 'text-emerald-600' : 'text-violet-600'
+                }`}
+              >
                 {currencySymbol}
               </span>
               <input
@@ -192,50 +277,93 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
                   setAmountStr(e.target.value);
                   if (error) setError(null);
                 }}
-                className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 pl-10 pr-4 py-3 text-3xl font-bold tabular-nums text-slate-900 dark:text-slate-100 placeholder:text-slate-300 dark:placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent"
+                className="w-full rounded-2xl border border-slate-200 bg-slate-50 pl-10 pr-4 py-3 text-3xl font-bold tabular-nums text-slate-900 placeholder:text-slate-300 focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent"
               />
             </div>
+
+            {/* Quick amount chips when adding inward money */}
+            {mode === 'income' && !isEditing && (
+              <div className="flex flex-wrap gap-2 mt-2.5">
+                {[100, 200, 500, 1000, 2000].map((val) => (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => setAmountStr(String(val))}
+                    className="min-h-[34px] px-3 py-1 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold tabular-nums transition-colors"
+                  >
+                    +{currencySymbol}{val}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
-          {/* Category Selector Grid */}
-          <div>
-            <span className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-2">
-              Category
-            </span>
-            <div className="grid grid-cols-3 gap-2">
-              {categories.map((cat) => {
-                const selected = cat.id === categoryId;
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => setCategoryId(cat.id)}
-                    className={`min-h-[44px] flex items-center gap-2 px-2.5 py-2 rounded-2xl border text-left transition-all ${
-                      selected
-                        ? 'border-violet-600 bg-violet-50/80 dark:bg-violet-950/50 text-violet-900 dark:text-violet-100 ring-1 ring-violet-600'
-                        : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60'
-                    }`}
-                  >
-                    <span
-                      className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 text-white"
-                      style={{ backgroundColor: cat.color }}
+          {/* Category Grid (Expense) OR Source Grid (Inward Money) */}
+          {mode === 'expense' ? (
+            <div>
+              <span className="block text-xs font-semibold text-slate-500 mb-2">
+                Category
+              </span>
+              <div className="grid grid-cols-3 gap-2">
+                {categories.map((cat) => {
+                  const selected = cat.id === categoryId;
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => setCategoryId(cat.id)}
+                      className={`min-h-[44px] flex items-center gap-2 px-2.5 py-2 rounded-2xl border text-left transition-all ${
+                        selected
+                          ? 'border-violet-600 bg-violet-50/80 text-violet-900 ring-1 ring-violet-600'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
                     >
-                      <CategoryIcon icon={cat.icon} className="w-3.5 h-3.5" />
-                    </span>
-                    <span className="text-xs font-medium truncate">{cat.name}</span>
-                  </button>
-                );
-              })}
+                      <span
+                        className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 text-white"
+                        style={{ backgroundColor: cat.color }}
+                      >
+                        <CategoryIcon icon={cat.icon} className="w-3.5 h-3.5" />
+                      </span>
+                      <span className="text-xs font-semibold truncate">{cat.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          ) : (
+            <div>
+              <span className="block text-xs font-semibold text-slate-500 mb-2">
+                Received From
+              </span>
+              <div className="grid grid-cols-3 gap-2">
+                {INCOME_SOURCES.map((src) => {
+                  const selected = src === source;
+                  return (
+                    <button
+                      key={src}
+                      type="button"
+                      onClick={() => setSource(src)}
+                      className={`min-h-[44px] px-2.5 py-2 rounded-2xl border text-xs font-semibold transition-all truncate ${
+                        selected
+                          ? 'border-emerald-600 bg-emerald-50 text-emerald-900 ring-1 ring-emerald-600'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      {src}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Payment Method & Date Row */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <span className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">
+              <span className="block text-xs font-semibold text-slate-500 mb-1.5">
                 Payment Method
               </span>
-              <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+              <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100">
                 {PAYMENT_METHODS.map((method) => {
                   const active = paymentMethod === method;
                   return (
@@ -245,8 +373,8 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
                       onClick={() => setPaymentMethod(method)}
                       className={`min-h-[40px] rounded-lg text-xs font-semibold transition-all whitespace-nowrap ${
                         active
-                          ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
-                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                          ? 'bg-white text-slate-900 shadow-sm'
+                          : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
                       {method}
@@ -259,7 +387,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
             <div>
               <label
                 htmlFor="expense-date"
-                className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5"
+                className="block text-xs font-semibold text-slate-500 mb-1.5"
               >
                 Date
               </label>
@@ -272,7 +400,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
                   setDate(e.target.value);
                   if (error) setError(null);
                 }}
-                className="w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-3 py-2 text-sm tabular-nums text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm tabular-nums text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500"
               />
             </div>
           </div>
@@ -281,7 +409,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
           <div>
             <label
               htmlFor="expense-note"
-              className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5"
+              className="block text-xs font-semibold text-slate-500 mb-1.5"
             >
               Note (optional)
             </label>
@@ -289,30 +417,34 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
               id="expense-note"
               type="text"
               maxLength={120}
-              placeholder="e.g., Canteen lunch, Auto fare, Lab book..."
+              placeholder={
+                mode === 'income'
+                  ? 'e.g., Got 100 from parents, Tutor pay...'
+                  : 'e.g., Canteen lunch, Auto fare, Lab book...'
+              }
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              className="w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-violet-500"
+              className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-500"
             />
           </div>
 
           {/* Optional Split with Friends toggle (only for new expenses) */}
-          {!initialExpense && (
+          {mode === 'expense' && !initialExpense && (
             <div className="pt-1">
               <button
                 type="button"
                 onClick={() => setSplitEnabled((v) => !v)}
-                className="inline-flex items-center gap-2 text-xs font-medium text-violet-600 dark:text-violet-400 hover:underline min-h-[36px]"
+                className="inline-flex items-center gap-2 text-xs font-semibold text-violet-600 hover:underline min-h-[36px]"
               >
                 <Users className="w-4 h-4" />
                 {splitEnabled ? 'Cancel bill split' : 'Split this bill equally with friends'}
               </button>
 
               {splitEnabled && (
-                <div className="mt-2 p-3 rounded-xl bg-violet-50/70 dark:bg-violet-950/30 border border-violet-200/70 dark:border-violet-900/60 space-y-2">
+                <div className="mt-2 p-3 rounded-xl bg-violet-50/70 border border-violet-200/70 space-y-2">
                   <label
                     htmlFor="split-friends"
-                    className="block text-xs font-medium text-violet-900 dark:text-violet-200"
+                    className="block text-xs font-medium text-violet-900"
                   >
                     Friend names (comma-separated)
                   </label>
@@ -322,10 +454,10 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
                     placeholder="e.g., Rohan, Meera"
                     value={friendNamesInput}
                     onChange={(e) => setFriendNamesInput(e.target.value)}
-                    className="w-full min-h-[40px] rounded-lg border border-violet-200 dark:border-violet-800 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                    className="w-full min-h-[40px] rounded-lg border border-violet-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500"
                   />
-                  <p className="text-xs text-violet-700 dark:text-violet-300">
-                    Your share will be logged as an expense, and friends&apos; shares will be tracked under Split Bills.
+                  <p className="text-xs text-violet-700">
+                    Your share will be deducted from your wallet, and friends&apos; shares will be tracked under Split Bills.
                   </p>
                 </div>
               )}
@@ -333,7 +465,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
           )}
 
           {error && (
-            <p role="alert" className="text-xs font-medium text-rose-600 dark:text-rose-400">
+            <p role="alert" className="text-xs font-semibold text-rose-600">
               {error}
             </p>
           )}
@@ -343,16 +475,26 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 min-h-[48px] rounded-2xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+              className="flex-1 min-h-[48px] rounded-2xl border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="flex-[2] min-h-[48px] rounded-2xl bg-gradient-to-r from-[#7C3AED] to-[#8B5CF6] hover:opacity-95 active:scale-[0.99] text-sm font-bold text-white flex items-center justify-center gap-2 shadow-md shadow-violet-500/20 transition-all"
+              className={`flex-[2] min-h-[48px] rounded-2xl text-sm font-bold text-white flex items-center justify-center gap-2 shadow-md transition-all active:scale-[0.99] ${
+                mode === 'income'
+                  ? 'bg-gradient-to-r from-emerald-500 to-teal-600 shadow-emerald-500/20'
+                  : 'bg-gradient-to-r from-[#7C3AED] to-[#8B5CF6] shadow-violet-500/20'
+              }`}
             >
               <Check className="w-4 h-4" />
-              {initialExpense ? 'Update Expense' : 'Save Expense'}
+              {mode === 'income'
+                ? initialIncome
+                  ? 'Update Money'
+                  : 'Add to Wallet'
+                : initialExpense
+                ? 'Update Expense'
+                : 'Save Expense'}
             </button>
           </div>
         </form>
