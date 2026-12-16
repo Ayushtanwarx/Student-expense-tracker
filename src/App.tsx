@@ -1083,7 +1083,7 @@ export default function App() {
     : null;
 
   return (
-    <div className="min-h-[100dvh] w-full max-w-full overflow-x-hidden touch-pan-y liquid-bg-mesh text-slate-900 flex">
+    <div className="min-h-[100dvh] w-full max-w-full overflow-x-clip touch-pan-y liquid-bg-mesh text-slate-900 flex">
       {!preloaderDone && <Preloader onDone={handlePreloaderDone} />}
       {/* Desktop iOS Liquid Glass Sidebar */}
       <aside className="hidden md:flex md:flex-col md:w-64 md:fixed md:inset-y-3 md:left-3 md:rounded-[28px] liquid-glass-strong z-30 overflow-hidden">
@@ -1161,7 +1161,7 @@ export default function App() {
       </aside>
 
       {/* Main Content Wrapper */}
-      <div className="flex-1 md:pl-[17rem] flex flex-col min-h-[100dvh] w-full max-w-full overflow-x-hidden">
+      <div className="flex-1 md:pl-[17rem] flex flex-col min-h-[100dvh] w-full max-w-full overflow-x-clip">
         {/* Mobile Fixed/Sticky iOS Liquid Glass Top App Bar */}
         <header className="sticky top-0 z-20 md:hidden px-3 pt-2">
           <div className="h-13 px-3.5 rounded-2xl liquid-glass flex items-center justify-between">
@@ -1258,7 +1258,7 @@ export default function App() {
         </div>
 
         {/* Main Scrollable Viewport */}
-        <main className="flex-1 px-4 sm:px-6 md:px-8 pt-4 md:pt-4 pb-28 md:pb-12 max-w-6xl w-full mx-auto overflow-x-hidden">
+        <main className="flex-1 px-4 sm:px-6 md:px-8 pt-4 md:pt-4 pb-28 md:pb-12 max-w-6xl w-full mx-auto overflow-x-clip">
           {activeTab === 'dashboard' && (
             <Dashboard
               profile={profile}

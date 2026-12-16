@@ -91,7 +91,7 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
   };
 
   return (
-    <div className="min-h-[100dvh] liquid-bg-mesh flex items-center justify-center p-4 sm:p-6 overflow-x-hidden">
+    <div className="min-h-[100dvh] w-full max-w-full liquid-bg-mesh flex items-center justify-center p-4 sm:p-6 overflow-x-clip touch-pan-y">
       <div className="w-full max-w-lg rounded-[34px] liquid-glass-strong overflow-hidden">
         {/* Refractive Liquid Glass Hero Banner */}
         <div className="liquid-glass-hero px-6 pt-7 pb-8 text-white">

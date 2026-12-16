@@ -9,12 +9,25 @@
   html,
   body {
     font-family: var(--font-sans);
-    overflow-x: hidden;
+    overflow-x: clip;
     overscroll-behavior-x: none;
+    overscroll-behavior-y: contain;
+    touch-action: manipulation;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
     max-width: 100%;
     background-color: #f2efff;
     color: #0f172a;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Prevent iOS Safari from auto-zooming in when focusing inputs/selects */
+  @media (max-width: 767px) {
+    input,
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
   }
 
   .tabular-nums {
@@ -38,6 +51,12 @@
     radial-gradient(at 14% 78%, rgba(244, 114, 182, 0.16) 0px, transparent 45%),
     radial-gradient(at 52% 95%, rgba(254, 240, 138, 0.24) 0px, transparent 48%);
   background-attachment: fixed;
+}
+
+@media (max-width: 767px) {
+  .liquid-bg-mesh {
+    background-attachment: scroll;
+  }
 }
 
 .liquid-glass {
