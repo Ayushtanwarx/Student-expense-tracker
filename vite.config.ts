@@ -10,16 +10,37 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
+      {
+        name: 'resolve-og-url',
+        transformIndexHtml(html) {
+          const rawUrl = process.env.APP_URL?.trim();
+          if (!rawUrl || !rawUrl.startsWith('http')) return html;
+          const base = rawUrl.replace(/\/$/, '');
+          return html
+            .replace(/content="\/og-image\.png\?v=2"/g, `content="${base}/og-image.png?v=2"`)
+            .replace(
+              '<meta property="og:type" content="website" />',
+              `<meta property="og:type" content="website" />\n    <meta property="og:url" content="${base}/" />`
+            );
+        },
+      },
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
+        includeAssets: [
+          'icon.svg',
+          'apple-touch-icon.png',
+          'pwa-192x192.png',
+          'pwa-512x512.png',
+          'pwa-maskable-512x512.png',
+          'og-image.png',
+        ],
         manifest: {
           id: '/',
           name: 'StudentSpend',
           short_name: 'StudentSpend',
           description: 'Daily expense tracker and budget planner for college and school students.',
           theme_color: '#EAE5FF',
-          background_color: '#F5F3FF',
+          background_color: '#FFFFFF',
           display: 'standalone',
           start_url: '/',
           scope: '/',
