@@ -15,7 +15,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import React from 'react';
-import { AVATAR_PRESETS, BADGE_DEFINITIONS } from '../constants/defaults';
+import { BADGE_DEFINITIONS } from '../constants/defaults';
 import {
   AppAlert,
   AppTab,
@@ -38,6 +38,7 @@ import {
 import { BudgetCard } from './BudgetCard';
 import { CategoryChart } from './CategoryChart';
 import { ExpenseList } from './ExpenseList';
+import { ProfileAvatar } from './ProfileAvatar';
 import { WeeklyBarChart } from './WeeklyBarChart';
 
 interface DashboardProps {
@@ -116,16 +117,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
     .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt)
     .slice(0, 2);
 
-  const initials =
-    profile.name
-      .trim()
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase() ?? '')
-      .join('') || 'ST';
-  const avatarPreset =
-    AVATAR_PRESETS.find((a) => a.id === profile.avatarId) ?? AVATAR_PRESETS[0];
-
   const primaryAlert = alerts.find((a) => a.severity === 'danger') ?? alerts[0];
   const hasDangerAlert = alerts.some((a) => a.severity === 'danger');
 
@@ -140,11 +131,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
             onClick={() => onNavigate('settings')}
             className="flex items-center gap-2.5 text-left group min-w-0"
           >
-            <div
-              className={`w-11 h-11 rounded-full bg-gradient-to-br ${avatarPreset.bg} border-2 border-white/80 flex items-center justify-center text-sm font-bold text-white shadow-sm shrink-0`}
-            >
-              {initials}
-            </div>
+            <ProfileAvatar
+              name={profile.name}
+              avatarId={profile.avatarId}
+              photoUrl={profile.photoUrl}
+              className="w-11 h-11 rounded-full border-2 border-white/85 shadow-sm"
+              textClassName="text-sm font-bold"
+            />
             <div className="min-w-0">
               <p className="text-sm font-bold truncate group-hover:underline">
                 Hi, {profile.name}

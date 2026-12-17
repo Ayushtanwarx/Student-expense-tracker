@@ -57,6 +57,7 @@ export interface UserProfile {
   institution: string;
   courseOrGrade: string;
   avatarId: string;
+  photoUrl?: string;
   createdAt: number;
 }
 

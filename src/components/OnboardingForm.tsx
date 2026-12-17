@@ -1,8 +1,9 @@
-import { ArrowRight, GraduationCap, Phone, Sparkles, User } from 'lucide-react';
+import { ArrowRight, Camera, GraduationCap, Phone, Sparkles, User } from 'lucide-react';
 import React, { useState } from 'react';
 import { AVATAR_PRESETS, CURRENCIES } from '../constants/defaults';
 import { CurrencyCode, UserProfile } from '../types/expense';
 import { BrandLogo } from './BrandLogo';
+import { ProfileAvatar, ProfilePhotoModal } from './ProfileAvatar';
 
 interface OnboardingFormProps {
   initialProfile?: UserProfile | null;
@@ -33,20 +34,11 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
   const [monthlyBudgetStr, setMonthlyBudgetStr] = useState(String(initialBudget || 12000));
   const [walletTopUpStr, setWalletTopUpStr] = useState('');
   const [avatarId, setAvatarId] = useState(initialProfile?.avatarId ?? AVATAR_PRESETS[0].id);
+  const [photoUrl, setPhotoUrl] = useState<string | undefined>(initialProfile?.photoUrl);
+  const [photoModalOpen, setPhotoModalOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const symbol = CURRENCIES[currencyCode]?.symbol ?? '₹';
-
-  const initials =
-    name
-      .trim()
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase() ?? '')
-      .join('') || 'ST';
-
-  const selectedAvatar =
-    AVATAR_PRESETS.find((a) => a.id === avatarId) ?? AVATAR_PRESETS[0];
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -83,6 +75,7 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
         institution: institution.trim() || 'Campus Student',
         courseOrGrade: courseOrGrade.trim() || 'Full-time Student',
         avatarId,
+        photoUrl,
         createdAt: initialProfile?.createdAt ?? Date.now(),
       },
       Math.round(budgetNum),
@@ -116,11 +109,23 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
           </div>
 
           <div className="relative z-10 mt-6 flex items-center gap-4">
-            <div
-              className={`w-16 h-16 rounded-2xl bg-gradient-to-br ${selectedAvatar.bg} border-2 border-white/75 shadow-lg flex items-center justify-center text-xl font-bold text-white shrink-0`}
+            <button
+              type="button"
+              onClick={() => setPhotoModalOpen(true)}
+              aria-label={photoUrl ? 'Edit profile photo' : 'Add profile photo'}
+              className="relative group rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white shrink-0"
             >
-              {initials}
-            </div>
+              <ProfileAvatar
+                name={name}
+                avatarId={avatarId}
+                photoUrl={photoUrl}
+                className="w-16 h-16 rounded-2xl border-2 border-white/85 shadow-lg"
+                textClassName="text-xl font-bold"
+              />
+              <span className="absolute -bottom-1.5 -right-1.5 w-7 h-7 rounded-full bg-white text-violet-700 border border-violet-100 flex items-center justify-center shadow-md group-hover:scale-105 transition-transform">
+                <Camera className="w-3.5 h-3.5" />
+              </span>
+            </button>
             <div>
               <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-purple-100 mb-1">
                 <Sparkles className="w-3.5 h-3.5 text-amber-200" />
@@ -130,7 +135,7 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
                 Set up your student profile
               </h1>
               <p className="text-xs sm:text-sm text-purple-100/95 mt-0.5">
-                Personalize your wallet, expense dashboard, and streaks.
+                Personalize your wallet, profile photo, and streaks.
               </p>
             </div>
           </div>
@@ -138,11 +143,16 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
 
         {/* Profile Form */}
         <form onSubmit={handleSubmit} noValidate className="p-6 space-y-4">
-          {/* Avatar Color Picker */}
-          <div className="flex items-center justify-between gap-3 pb-1">
-            <span className="text-xs font-semibold text-slate-600">
-              Pick your avatar style
-            </span>
+          {/* Avatar Color Picker + Photo Upload Trigger */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 pb-1">
+            <button
+              type="button"
+              onClick={() => setPhotoModalOpen(true)}
+              className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1 rounded-full liquid-glass-pill text-xs font-bold text-violet-700 hover:bg-white/85 transition-colors"
+            >
+              <Camera className="w-3.5 h-3.5" />
+              {photoUrl ? 'Change Photo' : 'Add Photo'}
+            </button>
             <div className="flex items-center gap-2">
               {AVATAR_PRESETS.map((preset) => (
                 <button
@@ -332,6 +342,15 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
           </p>
         </form>
       </div>
+
+      <ProfilePhotoModal
+        open={photoModalOpen}
+        name={name}
+        avatarId={avatarId}
+        photoUrl={photoUrl}
+        onSelectPhoto={setPhotoUrl}
+        onClose={() => setPhotoModalOpen(false)}
+      />
     </div>
   );
 };

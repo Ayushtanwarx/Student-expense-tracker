@@ -26,10 +26,10 @@ import { InsightsPage } from './components/InsightsPage';
 import { OnboardingForm } from './components/OnboardingForm';
 import { Preloader } from './components/Preloader';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
+import { ProfileAvatar } from './components/ProfileAvatar';
 import { SettingsPage } from './components/SettingsPage';
 import { TransactionsPage } from './components/TransactionsPage';
 import {
-  AVATAR_PRESETS,
   BADGE_DEFINITIONS,
   createEmptyGamification,
   DEFAULT_CATEGORIES,
@@ -1067,15 +1067,6 @@ export default function App() {
   };
 
   const pageMeta = PAGE_TITLES[activeTab];
-  const avatarPreset =
-    AVATAR_PRESETS.find((a) => a.id === profile.avatarId) ?? AVATAR_PRESETS[0];
-  const initials =
-    profile.name
-      .trim()
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase() ?? '')
-      .join('') || 'ST';
 
   const hasDangerAlerts = alerts.some((a) => a.severity === 'danger');
   const giftedBadgeDef = giftedBadgeRecord
@@ -1100,11 +1091,13 @@ export default function App() {
             onClick={() => setActiveTab('settings')}
             className="w-full rounded-2xl liquid-glass-subtle p-3 flex items-center gap-3 text-left hover:bg-white/75 transition-colors"
           >
-            <div
-              className={`w-10 h-10 rounded-full bg-gradient-to-br ${avatarPreset.bg} text-white font-bold text-xs flex items-center justify-center shrink-0 border border-white/70 shadow-sm`}
-            >
-              {initials}
-            </div>
+            <ProfileAvatar
+              name={profile.name}
+              avatarId={profile.avatarId}
+              photoUrl={profile.photoUrl}
+              className="w-10 h-10 rounded-full border border-white/80 shadow-sm"
+              textClassName="text-xs font-bold"
+            />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold text-slate-900 truncate">{profile.name}</p>
               <p className="text-[11px] text-slate-600 truncate">
@@ -1208,11 +1201,19 @@ export default function App() {
                 aria-label="Settings and profile"
                 className={`min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center transition-colors ${
                   activeTab === 'settings'
-                    ? 'bg-white/85 text-violet-700 shadow-sm'
-                    : 'text-slate-700 hover:bg-white/60'
+                    ? 'bg-white/85 shadow-sm'
+                    : 'hover:bg-white/60'
                 }`}
               >
-                <Settings className="w-5 h-5" />
+                <ProfileAvatar
+                  name={profile.name}
+                  avatarId={profile.avatarId}
+                  photoUrl={profile.photoUrl}
+                  className={`w-7 h-7 rounded-full border-2 shadow-sm ${
+                    activeTab === 'settings' ? 'border-violet-600' : 'border-white/90'
+                  }`}
+                  textClassName="text-[10px] font-bold"
+                />
               </button>
             </div>
           </div>

@@ -1,11 +1,11 @@
 import {
+  Camera,
   Check,
   Download,
   Plus,
   Smartphone,
   Trash2,
   Upload,
-  User,
 } from 'lucide-react';
 import React, { useRef, useState } from 'react';
 import {
@@ -17,6 +17,7 @@ import {
 import { Category, CategoryIconKey, CurrencyCode, Expense, UserProfile } from '../types/expense';
 import { CategoryIcon } from '../utils/categoryIcons';
 import { exportExpensesToCSV, parseExpensesCSV } from '../utils/formatters';
+import { ProfileAvatar, ProfilePhotoModal } from './ProfileAvatar';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface SettingsPageProps {
@@ -58,6 +59,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const [institution, setInstitution] = useState(profile.institution);
   const [courseOrGrade, setCourseOrGrade] = useState(profile.courseOrGrade);
   const [avatarId, setAvatarId] = useState(profile.avatarId);
+  const [photoUrl, setPhotoUrl] = useState<string | undefined>(profile.photoUrl);
+  const [photoModalOpen, setPhotoModalOpen] = useState(false);
   const [profileSaved, setProfileSaved] = useState(false);
 
   const [catName, setCatName] = useState('');
@@ -87,10 +90,25 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       institution: institution.trim() || 'Campus Student',
       courseOrGrade: courseOrGrade.trim() || 'Full-time Student',
       avatarId,
+      photoUrl,
     });
     setProfileSaved(true);
     setTimeout(() => setProfileSaved(false), 1800);
     onNotify('Profile updated.');
+  };
+
+  const handlePhotoUpdated = (nextPhoto: string | undefined) => {
+    setPhotoUrl(nextPhoto);
+    onUpdateProfile({
+      ...profile,
+      name: name.trim() || profile.name,
+      mobile: mobile.trim() || profile.mobile,
+      institution: institution.trim() || profile.institution,
+      courseOrGrade: courseOrGrade.trim() || profile.courseOrGrade,
+      avatarId,
+      photoUrl: nextPhoto,
+    });
+    onNotify(nextPhoto ? 'Profile photo updated!' : 'Profile photo removed.', 'info');
   };
 
   const handleCreateCategory = (e: React.FormEvent) => {
@@ -165,13 +183,35 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         className="rounded-3xl liquid-glass p-5 sm:p-6 space-y-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-violet-500/15 border border-violet-200/70 text-violet-600 flex items-center justify-center">
-              <User className="w-5 h-5" />
-            </div>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setPhotoModalOpen(true)}
+              aria-label={photoUrl ? 'Edit profile photo' : 'Add profile photo'}
+              className="relative group rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-600"
+            >
+              <ProfileAvatar
+                name={name}
+                avatarId={avatarId}
+                photoUrl={photoUrl}
+                className="w-14 h-14 rounded-2xl border-2 border-white/90 shadow-md"
+                textClassName="text-lg font-bold"
+              />
+              <span className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-violet-600 text-white border-2 border-white flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
+                <Camera className="w-3 h-3" />
+              </span>
+            </button>
             <div>
               <h3 className="text-base font-bold text-slate-900">Your Student Profile</h3>
-              <p className="text-xs text-slate-600">Shown in your dashboard greeting</p>
+              <p className="text-xs text-slate-600">Shown across your wallet &amp; header</p>
+              <button
+                type="button"
+                onClick={() => setPhotoModalOpen(true)}
+                className="mt-1.5 min-h-[32px] inline-flex items-center gap-1.5 px-3 py-1 rounded-full liquid-glass-pill text-xs font-bold text-violet-700 hover:bg-white/85 transition-colors"
+              >
+                <Camera className="w-3.5 h-3.5" />
+                {photoUrl ? 'Edit Photo' : 'Add Photo (Gallery / Camera / Drive)'}
+              </button>
             </div>
           </div>
 
@@ -460,6 +500,15 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         </div>
         <PWAInstallButton variant="card" />
       </div>
+
+      <ProfilePhotoModal
+        open={photoModalOpen}
+        name={name}
+        avatarId={avatarId}
+        photoUrl={photoUrl}
+        onSelectPhoto={handlePhotoUpdated}
+        onClose={() => setPhotoModalOpen(false)}
+      />
     </div>
   );
 };
