@@ -17,7 +17,7 @@ export default defineConfig(() => {
           if (!rawUrl || !rawUrl.startsWith('http')) return html;
           const base = rawUrl.replace(/\/$/, '');
           return html
-            .replace(/content="\/og-image\.png\?v=2"/g, `content="${base}/og-image.png?v=2"`)
+            .replace(/content="\/og-image\.png\?v=3"/g, `content="${base}/og-image.png?v=3"`)
             .replace(
               '<meta property="og:type" content="website" />',
               `<meta property="og:type" content="website" />\n    <meta property="og:url" content="${base}/" />`

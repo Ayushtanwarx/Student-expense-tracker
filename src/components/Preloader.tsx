@@ -62,8 +62,8 @@ export const Preloader: React.FC<PreloaderProps> = ({ onDone }) => {
             aria-hidden="true"
             className="absolute -inset-3 rounded-[34px] bg-gradient-to-br from-amber-300/35 via-white/40 to-violet-400/25 blur-xl"
           />
-          <div className="relative w-24 h-24 rounded-[28px] liquid-glass-strong flex items-center justify-center">
-            <BrandLogo size={68} />
+          <div className="relative w-24 h-24 rounded-[28px] liquid-glass-strong p-1.5 flex items-center justify-center">
+            <BrandLogo size={82} className="rounded-[22px]" />
           </div>
         </div>
 

@@ -1,71 +1,58 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
-    <linearGradient id="iconBg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#FBF8FF" />
-      <stop offset="55%" stop-color="#F2ECFE" />
-      <stop offset="100%" stop-color="#FFF5D6" />
-    </linearGradient>
     <radialGradient id="coinGrad" cx="35%" cy="30%" r="75%">
-      <stop offset="0%" stop-color="#FFE84D" />
-      <stop offset="55%" stop-color="#FFD000" />
+      <stop offset="0%" stop-color="#FFE642" />
+      <stop offset="55%" stop-color="#FFC700" />
       <stop offset="100%" stop-color="#F59E0B" />
     </radialGradient>
     <linearGradient id="flapGrad" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#FFFDF5" stop-opacity="0.96" />
-      <stop offset="100%" stop-color="#FFEC9E" stop-opacity="0.88" />
+      <stop offset="100%" stop-color="#FFE694" stop-opacity="0.92" />
     </linearGradient>
     <linearGradient id="walletBodyGrad" x1="8%" y1="92%" x2="92%" y2="8%">
-      <stop offset="0%" stop-color="#FFFDF2" />
-      <stop offset="48%" stop-color="#FFF6C4" />
-      <stop offset="78%" stop-color="#FFD91A" />
-      <stop offset="100%" stop-color="#FFB700" />
+      <stop offset="0%" stop-color="#FFF8CF" />
+      <stop offset="48%" stop-color="#FFE680" />
+      <stop offset="80%" stop-color="#FFCA1A" />
+      <stop offset="100%" stop-color="#FFA800" />
+    </linearGradient>
+    <linearGradient id="sheenGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.52" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.08" />
     </linearGradient>
     <filter id="walletShadow" x="-15%" y="-15%" width="130%" height="135%">
-      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#D97706" flood-opacity="0.18" />
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#D97706" flood-opacity="0.24" />
     </filter>
     <filter id="claspShadow" x="-40%" y="-30%" width="180%" height="190%">
       <feDropShadow dx="0" dy="5" stdDeviation="7" flood-color="#D97706" flood-opacity="0.45" />
     </filter>
+    <clipPath id="walletClip">
+      <rect x="86" y="164" width="318" height="226" rx="44" />
+    </clipPath>
   </defs>
 
-  <!-- iOS Squircle Background -->
-  <rect width="512" height="512" rx="118" fill="url(#iconBg)" />
-  <rect x="4" y="4" width="504" height="504" rx="114" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-opacity="0.9" />
+  <rect width="512" height="512" rx="118" fill="#FFFFFF" />
+  <rect x="4" y="4" width="504" height="504" rx="114" fill="none" stroke="#F8FAFC" stroke-width="6" />
 
   <g filter="url(#walletShadow)">
-    <!-- Peeking Golden Coin behind top-right -->
-    <circle cx="308" cy="202" r="102" fill="url(#coinGrad)" />
-    <circle cx="308" cy="202" r="99" fill="none" stroke="#FFFBEB" stroke-width="3" stroke-opacity="0.6" />
+    <circle cx="308" cy="196" r="106" fill="url(#coinGrad)" />
+    <circle cx="308" cy="196" r="103" fill="none" stroke="#FFFBEB" stroke-width="3" stroke-opacity="0.65" />
 
-    <!-- Back Wallet Flap -->
-    <path
-      d="M108 192 C108 164 130 144 158 144 L244 140 C264 139 278 152 282 172 L108 196 Z"
-      fill="url(#flapGrad)"
-    />
+    <rect x="74" y="138" width="240" height="222" rx="40" fill="url(#flapGrad)" />
 
-    <!-- Frosted Cream-to-Gold Main Wallet Body -->
     <rect
-      x="104"
-      y="168"
-      width="278"
-      height="214"
-      rx="32"
+      x="86"
+      y="164"
+      width="318"
+      height="226"
+      rx="44"
       fill="url(#walletBodyGrad)"
       stroke="#FFFFFF"
       stroke-width="3.5"
-      stroke-opacity="0.72"
+      stroke-opacity="0.82"
     />
 
-    <!-- Subtle Glass Specular Top Edge -->
-    <path
-      d="M136 171 L350 171"
-      stroke="#FFFFFF"
-      stroke-width="3"
-      stroke-linecap="round"
-      stroke-opacity="0.85"
-    />
+    <path d="M86 164 L328 164 L162 390 L86 390 Z" fill="url(#sheenGrad)" clip-path="url(#walletClip)" />
 
-    <!-- White Circular Clasp Button -->
-    <circle cx="332" cy="276" r="24" fill="#FFFFFF" filter="url(#claspShadow)" />
+    <circle cx="348" cy="276" r="26" fill="#FFFFFF" filter="url(#claspShadow)" />
   </g>
 </svg>

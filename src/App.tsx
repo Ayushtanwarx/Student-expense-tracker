@@ -1166,7 +1166,7 @@ export default function App() {
         <header className="sticky top-0 z-20 md:hidden px-3 pt-2">
           <div className="h-13 px-3.5 rounded-2xl liquid-glass flex items-center justify-between">
             <div className="flex items-center gap-2 min-w-0">
-              <BrandLogo size={24} withTile className="!rounded-xl !p-1 !w-8 !h-8" />
+              <BrandLogo size={24} withTile className="!rounded-xl !w-8 !h-8" />
               <span className="text-base font-bold tracking-tight text-slate-900 truncate">
                 {activeTab === 'dashboard' ? 'StudentSpend' : pageMeta.title}
               </span>
