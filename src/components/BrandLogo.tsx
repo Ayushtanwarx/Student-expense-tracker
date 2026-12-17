@@ -6,11 +6,11 @@ interface BrandLogoProps {
   className?: string;
 }
 
-const APP_ICON_SRC = '/assets/aistudio/Glossy_Golden_Wallet_App_Icon_7e254cf4.png';
+const APP_ICON_SRC = '/pwa-512x512.png?v=3';
 
 /**
- * StudentSpend brand icon using the user's glossy golden wallet app icon asset.
- * Crops cleanly inside the glossy white squircle so no outer dark border shows on light glass surfaces.
+ * StudentSpend brand icon using the cropped pure-white glossy golden wallet app icon.
+ * Zero outer black margins so it sits cleanly inside glass squircles at every resolution.
  */
 export const BrandLogo: React.FC<BrandLogoProps> = ({
   size = 36,
@@ -28,7 +28,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
         src={APP_ICON_SRC}
         alt="StudentSpend logo"
         draggable={false}
-        className="w-full h-full object-cover scale-[1.64] translate-y-[4.4%] pointer-events-none select-none"
+        className="w-full h-full object-cover pointer-events-none select-none"
       />
     </div>
   );
