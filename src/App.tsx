@@ -15,7 +15,9 @@ import {
   TrendingUp,
   X,
 } from 'lucide-react';
+import { onAuthStateChanged, signOut } from 'firebase/auth';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { auth, syncGoogleUserProfileToFirestore } from './firebase';
 import { BadgeGiftModal } from './components/Badge3DCard';
 import { BadgesPage } from './components/BadgesPage';
 import { BrandLogo } from './components/BrandLogo';
@@ -236,7 +238,21 @@ export default function App() {
   const [activeUserId, setActiveUserId] = useState<string | null>(initialSession.activeUserId);
   const [activeDisplayId, setActiveDisplayId] = useState<string>(initialSession.activeDisplayId);
   const [signupMobileHint, setSignupMobileHint] = useState<string | undefined>(undefined);
+  const [signupGoogleHint, setSignupGoogleHint] = useState<LoginAuthResult['googleHint'] | undefined>(
+    undefined
+  );
   const pendingAuthRef = useRef<{ passwordSalt: string; passwordHash: string } | undefined>(undefined);
+  const pendingGoogleRef = useRef<
+    { email?: string; firebaseUid?: string; authProvider?: 'google' | 'local' } | undefined
+  >(undefined);
+
+  // Keep Firebase Auth listener active without disturbing local password sessions
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, () => {
+      // Session state is managed in isolated per-user vaults; listener ensures clean Firebase auth restoration.
+    });
+    return () => unsubscribe();
+  }, []);
 
   // Per-user persistent state (ZERO demo data, strictly scoped to activeUserId)
   const [profile, setProfile] = useState<UserProfile | null>(
@@ -817,6 +833,7 @@ export default function App() {
     setGamification(nextGamification);
 
     if (activeUserId) {
+      const googleMeta = pendingGoogleRef.current;
       saveAccountData(
         activeUserId,
         {
@@ -831,14 +848,22 @@ export default function App() {
           currencyCode,
           gamification: nextGamification,
         },
-        newProfile.mobile || activeDisplayId,
-        pendingAuthRef.current
+        newProfile.mobile || googleMeta?.email || activeDisplayId,
+        pendingAuthRef.current,
+        googleMeta
       );
+      if (googleMeta?.authProvider === 'google' && googleMeta.email) {
+        void syncGoogleUserProfileToFirestore(newProfile, googleMeta.email).catch((err) => {
+          console.warn('StudentSpend: Firestore profile sync skipped.', err);
+        });
+      }
       pendingAuthRef.current = undefined;
+      pendingGoogleRef.current = undefined;
       setAccounts(readAccountsIndex());
     }
 
     setSignupMobileHint(undefined);
+    setSignupGoogleHint(undefined);
     setActiveTab('dashboard');
     notify(`Welcome, ${newProfile.name}! Free 3D Welcome Badge unlocked!`);
   };
@@ -876,11 +901,23 @@ export default function App() {
     loadedForUserIdRef.current = result.accountId;
     startupSyncedForUserRef.current = null;
     pendingAuthRef.current = result.isNewAccount ? result.authCredentials : undefined;
+
+    const googleOverride = result.googleHint
+      ? {
+          email: result.googleHint.email,
+          firebaseUid: result.googleHint.firebaseUid,
+          authProvider: 'google' as const,
+        }
+      : undefined;
+    pendingGoogleRef.current = result.isNewAccount ? googleOverride : undefined;
     setSignupMobileHint(result.isNewAccount ? result.mobileHint : undefined);
+    setSignupGoogleHint(result.isNewAccount ? result.googleHint : undefined);
+
     writeActiveUserId(result.accountId);
     setActiveUserId(result.accountId);
     setActiveDisplayId(
-      existing?.profile?.mobile ||
+      result.googleHint?.email ||
+        existing?.profile?.mobile ||
         result.mobileHint ||
         result.displayId ||
         result.accountId
@@ -895,6 +932,22 @@ export default function App() {
         result.authCredentials.passwordHash
       );
       setAccounts(updatedAccounts);
+    } else if (!result.isNewAccount && googleOverride && existing && existing.profile) {
+      saveAccountData(
+        result.accountId,
+        existing,
+        googleOverride.email || existing.profile.mobile || result.displayId,
+        undefined,
+        googleOverride
+      );
+      setAccounts(readAccountsIndex());
+      if (googleOverride.email) {
+        void syncGoogleUserProfileToFirestore(existing.profile, googleOverride.email).catch(
+          (err) => {
+            console.warn('StudentSpend: Firestore profile sync skipped.', err);
+          }
+        );
+      }
     } else {
       setAccounts(readAccountsIndex());
     }
@@ -966,19 +1019,28 @@ export default function App() {
     }
 
     const previousName = profile?.name;
+    const wasGoogleUser = accounts.find((a) => a.id === activeUserId)?.authProvider === 'google';
     loadedForUserIdRef.current = null;
     startupSyncedForUserRef.current = null;
     pendingAuthRef.current = undefined;
+    pendingGoogleRef.current = undefined;
     setSignupMobileHint(undefined);
+    setSignupGoogleHint(undefined);
     writeActiveUserId(null);
     setActiveUserId(null);
     setActiveDisplayId('');
     applyAccountDataToState(createEmptyAccountData());
     setAccounts(readAccountsIndex());
     clearTransientUi();
+    void signOut(auth).catch(() => {});
 
     if (previousName) {
-      notify(`Logged out ${previousName}. Sign in with your same number & password to restore your data.`, 'info');
+      notify(
+        wasGoogleUser
+          ? `Logged out ${previousName}. Sign in with Google again anytime to restore your data.`
+          : `Logged out ${previousName}. Sign in with your same number & password to restore your data.`,
+        'info'
+      );
     }
   };
 
@@ -1032,6 +1094,9 @@ export default function App() {
           key={activeUserId}
           userId={activeDisplayId || activeUserId}
           initialMobile={signupMobileHint}
+          initialName={signupGoogleHint?.name}
+          initialPhotoUrl={signupGoogleHint?.photoUrl}
+          initialEmail={signupGoogleHint?.email}
           initialBudget={budget.monthlyLimit}
           currencyCode={currencyCode}
           onChangeCurrency={setCurrencyCode}
@@ -1772,7 +1837,21 @@ export default function App() {
               currencyCode={currencyCode}
               categories={categories}
               expenses={expenses}
-              onUpdateProfile={setProfile}
+              onUpdateProfile={(nextProfile) => {
+                setProfile(nextProfile);
+                if (
+                  activeAccountSummary?.authProvider === 'google' &&
+                  activeAccountSummary.email &&
+                  auth.currentUser
+                ) {
+                  void syncGoogleUserProfileToFirestore(
+                    nextProfile,
+                    activeAccountSummary.email
+                  ).catch((err) => {
+                    console.warn('StudentSpend: Firestore profile sync skipped.', err);
+                  });
+                }
+              }}
               onSetPassword={handleSetCurrentPassword}
               onChangeCurrency={setCurrencyCode}
               onAddCategory={handleAddCategory}

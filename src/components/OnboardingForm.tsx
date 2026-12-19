@@ -8,6 +8,9 @@ import { ProfileAvatar, ProfilePhotoModal } from './ProfileAvatar';
 interface OnboardingFormProps {
   userId?: string;
   initialMobile?: string;
+  initialName?: string;
+  initialPhotoUrl?: string;
+  initialEmail?: string;
   initialProfile?: UserProfile | null;
   initialBudget: number;
   currencyCode: CurrencyCode;
@@ -26,6 +29,9 @@ interface OnboardingFormProps {
 export const OnboardingForm: React.FC<OnboardingFormProps> = ({
   userId,
   initialMobile,
+  initialName,
+  initialPhotoUrl,
+  initialEmail,
   initialProfile,
   initialBudget,
   currencyCode,
@@ -33,14 +39,14 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
   onSwitchAccount,
   onSaveProfile,
 }) => {
-  const [name, setName] = useState(initialProfile?.name ?? '');
+  const [name, setName] = useState(initialProfile?.name ?? initialName ?? '');
   const [mobile, setMobile] = useState(initialProfile?.mobile ?? initialMobile ?? '');
   const [institution, setInstitution] = useState(initialProfile?.institution ?? '');
   const [courseOrGrade, setCourseOrGrade] = useState(initialProfile?.courseOrGrade ?? '');
   const [monthlyBudgetStr, setMonthlyBudgetStr] = useState(String(initialBudget || 12000));
   const [walletTopUpStr, setWalletTopUpStr] = useState('');
   const [avatarId, setAvatarId] = useState(initialProfile?.avatarId ?? AVATAR_PRESETS[0].id);
-  const [photoUrl, setPhotoUrl] = useState<string | undefined>(initialProfile?.photoUrl);
+  const [photoUrl, setPhotoUrl] = useState<string | undefined>(initialProfile?.photoUrl ?? initialPhotoUrl);
   const [photoModalOpen, setPhotoModalOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -146,7 +152,7 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
               {userId && (
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-white/20 border border-white/35 text-[11px] font-bold text-white">
-                    ID: {userId}
+                    {initialEmail ? initialEmail : `ID: ${userId}`}
                   </span>
                   {onSwitchAccount && (
                     <button
@@ -154,7 +160,7 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
                       onClick={onSwitchAccount}
                       className="text-[11px] font-semibold text-purple-100 underline underline-offset-2 hover:text-white"
                     >
-                      Change ID
+                      Change Account
                     </button>
                   )}
                 </div>

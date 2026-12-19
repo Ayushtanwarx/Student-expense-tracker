@@ -38,6 +38,9 @@ export interface StoredAccountSummary {
   id: string;
   displayId: string;
   mobile?: string;
+  email?: string;
+  authProvider?: 'local' | 'google';
+  firebaseUid?: string;
   name: string;
   avatarId: string;
   photoUrl?: string;
@@ -258,10 +261,11 @@ export function findExistingAccount(
 
   const accounts = accountsList ?? readAccountsIndex();
 
-  // 1. Direct index match by id / displayId / mobile
+  // 1. Direct index match by id / displayId / email / mobile
   const matchedSummary = accounts.find((acc) => {
     if (acc.id === normalized) return true;
     if (normalizeUserId(acc.displayId || '') === normalized) return true;
+    if (acc.email && acc.email.trim().toLowerCase() === input.toLowerCase()) return true;
     if (isPhoneLike) {
       if (acc.mobile && phoneDigitsMatch(acc.mobile, input)) return true;
       if (phoneDigitsMatch(acc.id, input)) return true;
@@ -310,7 +314,8 @@ export function saveAccountData(
   userId: string,
   data: UserAccountData,
   displayIdOverride?: string,
-  authOverride?: { passwordSalt: string; passwordHash: string }
+  authOverride?: { passwordSalt: string; passwordHash: string },
+  googleOverride?: { email?: string; firebaseUid?: string; authProvider?: 'google' | 'local' }
 ): boolean {
   if (typeof window === 'undefined') return false;
   const normalized = normalizeUserId(userId);
@@ -324,13 +329,16 @@ export function saveAccountData(
   }
 
   // Update saved account summary only once profile exists (or when explicitly setting credentials)
-  if (data.profile || authOverride) {
+  if (data.profile || authOverride || googleOverride) {
     const existing = readAccountsIndex();
     const prevSummary = existing.find((a) => a.id === normalized);
     const nextSummary: StoredAccountSummary = {
       id: normalized,
       displayId: displayIdOverride?.trim() || prevSummary?.displayId || data.profile?.mobile || normalized,
       mobile: data.profile?.mobile || prevSummary?.mobile,
+      email: googleOverride?.email ?? prevSummary?.email,
+      authProvider: googleOverride?.authProvider ?? prevSummary?.authProvider ?? 'local',
+      firebaseUid: googleOverride?.firebaseUid ?? prevSummary?.firebaseUid,
       name: data.profile?.name || prevSummary?.name || 'Student',
       avatarId: data.profile?.avatarId || prevSummary?.avatarId || 'violet',
       photoUrl: data.profile?.photoUrl ?? prevSummary?.photoUrl,

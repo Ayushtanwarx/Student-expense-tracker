@@ -11,7 +11,9 @@ import {
   UserCheck,
   UserPlus,
 } from 'lucide-react';
+import { signInWithPopup } from 'firebase/auth';
 import React, { useMemo, useRef, useState } from 'react';
+import { auth, googleProvider } from '../firebase';
 import {
   extractDigits,
   findExistingAccount,
@@ -19,6 +21,7 @@ import {
   getCanonicalAccountKey,
   hashPassword,
   isValidUserId,
+  readAccountData,
   StoredAccountSummary,
   verifyPassword,
 } from '../utils/accountStorage';
@@ -31,8 +34,35 @@ export interface LoginAuthResult {
   displayId: string;
   isNewAccount: boolean;
   mobileHint?: string;
+  googleHint?: {
+    firebaseUid: string;
+    email: string;
+    name?: string;
+    photoUrl?: string;
+  };
   authCredentials?: { passwordSalt: string; passwordHash: string };
 }
+
+const GoogleMark: React.FC = () => (
+  <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0" aria-hidden="true">
+    <path
+      fill="#4285F4"
+      d="M23.52 12.27c0-.85-.08-1.68-.22-2.48H12v4.69h6.46a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.08 3.58-5.15 3.58-8.83z"
+    />
+    <path
+      fill="#34A853"
+      d="M12 24c3.24 0 5.95-1.07 7.94-2.91l-3.87-3c-1.07.72-2.45 1.15-4.07 1.15-3.13 0-5.78-2.11-6.73-4.96H1.27v3.11A12 12 0 0 0 12 24z"
+    />
+    <path
+      fill="#FBBC05"
+      d="M5.27 14.28A7.2 7.2 0 0 1 4.89 12c0-.79.14-1.56.38-2.28V6.61H1.27A12 12 0 0 0 0 12c0 1.94.46 3.77 1.27 5.39l4-3.11z"
+    />
+    <path
+      fill="#EA4335"
+      d="M12 4.76c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.27 6.61l4 3.11C6.22 6.87 8.87 4.76 12 4.76z"
+    />
+  </svg>
+);
 
 interface LoginScreenProps {
   accounts: StoredAccountSummary[];
@@ -62,6 +92,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deletingAccount, setDeletingAccount] = useState<StoredAccountSummary | null>(null);
   const passwordInputRef = useRef<HTMLInputElement>(null);
@@ -75,7 +106,72 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const hasPassword = Boolean(matchedAccount?.passwordHash && matchedAccount?.passwordSalt);
   const needsNewPassword = !matchedAccount || !hasPassword;
 
+  const handleGoogleSignIn = async () => {
+    if (googleLoading || submitting) return;
+    setGoogleLoading(true);
+    setError(null);
+    try {
+      const cred = await signInWithPopup(auth, googleProvider);
+      const user = cred.user;
+      const email = (user.email || '').trim().toLowerCase();
+      const googleAccountId = `google_${user.uid.toLowerCase()}`;
+
+      // Match existing account by google_<uid> OR email so returning Google users always restore saved data
+      const existing =
+        findExistingAccount(googleAccountId, accounts) ||
+        (email ? findExistingAccount(email, accounts) : null);
+      const existingData = existing ? readAccountData(existing.id) : null;
+      const safePhoto =
+        user.photoURL && /^https:\/\//.test(user.photoURL) ? user.photoURL : undefined;
+
+      if (existing && existingData?.profile) {
+        onAuthenticated({
+          accountId: existing.id,
+          displayId: email || existing.displayId || existing.id,
+          isNewAccount: false,
+          mobileHint: existingData.profile.mobile,
+          googleHint: {
+            firebaseUid: user.uid,
+            email,
+            name: user.displayName || existingData.profile.name,
+            photoUrl: safePhoto || existingData.profile.photoUrl,
+          },
+        });
+      } else {
+        onAuthenticated({
+          accountId: existing?.id || googleAccountId,
+          displayId: email || user.displayName || googleAccountId,
+          isNewAccount: true,
+          googleHint: {
+            firebaseUid: user.uid,
+            email,
+            name: user.displayName || undefined,
+            photoUrl: safePhoto,
+          },
+        });
+      }
+    } catch (err) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code)
+          : '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        setError(null);
+      } else if (code === 'auth/popup-blocked') {
+        setError('Pop-up was blocked by your browser. Allow pop-ups and try Google Sign-In again.');
+      } else {
+        setError('Google Sign-In failed. Please check your internet connection and try again.');
+      }
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
+
   const handleSelectSavedAccount = (acc: StoredAccountSummary) => {
+    if (acc.authProvider === 'google') {
+      void handleGoogleSignIn();
+      return;
+    }
     setIdentifier(acc.mobile || acc.displayId || acc.id);
     setPassword('');
     setConfirmPassword('');
@@ -186,7 +282,26 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           </div>
         </div>
 
-        <div className="p-6 space-y-5">
+        <div className="p-6 space-y-4">
+          {/* Primary Google Sign-In Button */}
+          <button
+            type="button"
+            disabled={googleLoading || submitting}
+            onClick={handleGoogleSignIn}
+            className="w-full min-h-[50px] rounded-2xl bg-white/95 hover:bg-white active:scale-[0.99] disabled:opacity-70 text-slate-900 text-sm font-bold flex items-center justify-center gap-3 border border-slate-200/90 shadow-[0_6px_18px_-6px_rgba(15,23,42,0.18),inset_0_1px_0_rgba(255,255,255,1)] transition-all"
+          >
+            <GoogleMark />
+            <span>{googleLoading ? 'Connecting to Google…' : 'Continue with Google'}</span>
+          </button>
+
+          <div className="flex items-center gap-3">
+            <div className="h-px flex-1 bg-slate-300/60" />
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              or mobile number &amp; password
+            </span>
+            <div className="h-px flex-1 bg-slate-300/60" />
+          </div>
+
           <form onSubmit={handleSubmit} noValidate className="space-y-3.5">
             <div>
               <label
@@ -382,12 +497,19 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                             <p className="text-sm font-bold text-slate-900 truncate">
                               {acc.name}
                             </p>
-                            {secured && (
+                            {acc.authProvider === 'google' ? (
+                              <span className="px-1.5 py-0.5 rounded-full bg-white border border-slate-200 text-[9px] font-bold text-slate-600 shrink-0">
+                                Google
+                              </span>
+                            ) : secured ? (
                               <Lock className="w-3 h-3 text-emerald-600 shrink-0" />
-                            )}
+                            ) : null}
                           </div>
                           <p className="text-[11px] text-slate-600 truncate">
-                            {acc.mobile || acc.displayId} · {formatLastActive(acc.lastActiveAt)}
+                            {acc.authProvider === 'google'
+                              ? acc.email || acc.displayId
+                              : acc.mobile || acc.displayId}{' '}
+                            · {formatLastActive(acc.lastActiveAt)}
                           </p>
                         </div>
                         <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />

@@ -1,0 +1,101 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable hardened primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidPhotoUrl(data) {
+      return !('photoUrl' in data) || (
+        data.photoUrl is string &&
+        data.photoUrl.size() <= 500 &&
+        (data.photoUrl.size() == 0 || data.photoUrl.matches('^https://.*'))
+      );
+    }
+
+    // Validation Blueprint synced verbatim with firebase-blueprint.json
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'name', 'email', 'avatarId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid',
+          'name',
+          'email',
+          'mobile',
+          'institution',
+          'courseOrGrade',
+          'avatarId',
+          'photoUrl',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string && data.uid == request.auth.uid && isValidId(data.uid)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && isValidOptionalString(data, 'mobile', 20)
+        && isValidOptionalString(data, 'institution', 80)
+        && isValidOptionalString(data, 'courseOrGrade', 60)
+        && data.avatarId is string && data.avatarId.size() >= 1 && data.avatarId.size() <= 24 && data.avatarId.matches('^[a-zA-Z0-9_\\-]+$')
+        && isValidPhotoUrl(data)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Private per-user profile documents (PII isolated to owner only; list forbidden)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'email',
+          'mobile',
+          'institution',
+          'courseOrGrade',
+          'avatarId',
+          'photoUrl',
+          'updatedAt'
+        ]);
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+  }
+}

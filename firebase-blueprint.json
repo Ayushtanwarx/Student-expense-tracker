@@ -1,0 +1,73 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private student profile record owned by an authenticated Google user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the account owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Student display name.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified Google account email address.",
+          "maxLength": 160
+        },
+        "mobile": {
+          "type": "string",
+          "description": "Optional student mobile number.",
+          "maxLength": 20
+        },
+        "institution": {
+          "type": "string",
+          "description": "College or school name.",
+          "maxLength": 80
+        },
+        "courseOrGrade": {
+          "type": "string",
+          "description": "Course or class label.",
+          "maxLength": 60
+        },
+        "avatarId": {
+          "type": "string",
+          "description": "Selected avatar preset key.",
+          "maxLength": 24,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Optional HTTPS Google profile photo URL (never base64 data).",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile document was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile document was last updated."
+        }
+      },
+      "required": ["uid", "name", "email", "avatarId", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only private profile document for each Google-authenticated StudentSpend user."
+    }
+  }
+}
