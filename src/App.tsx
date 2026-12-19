@@ -24,7 +24,7 @@ import { ConfirmDialog } from './components/ConfirmDialog';
 import { Dashboard } from './components/Dashboard';
 import { ExpenseForm } from './components/ExpenseForm';
 import { InsightsPage } from './components/InsightsPage';
-import { LoginScreen } from './components/LoginScreen';
+import { LoginAuthResult, LoginScreen } from './components/LoginScreen';
 import { OnboardingForm } from './components/OnboardingForm';
 import { Preloader } from './components/Preloader';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
@@ -41,10 +41,12 @@ import {
   bootstrapInitialSession,
   createEmptyAccountData,
   deleteSavedAccount,
-  normalizeUserId,
+  generateSalt,
+  hashPassword,
   readAccountData,
   readAccountsIndex,
   saveAccountData,
+  setAccountPassword,
   StoredAccountSummary,
   writeActiveUserId,
 } from './utils/accountStorage';
@@ -219,6 +221,8 @@ export default function App() {
   const [accounts, setAccounts] = useState<StoredAccountSummary[]>(initialSession.accounts);
   const [activeUserId, setActiveUserId] = useState<string | null>(initialSession.activeUserId);
   const [activeDisplayId, setActiveDisplayId] = useState<string>(initialSession.activeDisplayId);
+  const [signupMobileHint, setSignupMobileHint] = useState<string | undefined>(undefined);
+  const pendingAuthRef = useRef<{ passwordSalt: string; passwordHash: string } | undefined>(undefined);
 
   // Per-user persistent state (ZERO demo data, strictly scoped to activeUserId)
   const [profile, setProfile] = useState<UserProfile | null>(
@@ -729,47 +733,72 @@ export default function App() {
     monthlyBudget: number,
     startingWalletAmount?: number
   ) => {
-    setProfile(newProfile);
-    setBudget((prev) => ({
-      ...prev,
-      monthlyLimit: monthlyBudget,
-    }));
-    if (startingWalletAmount && startingWalletAmount > 0) {
-      setIncomes((prev) => [
-        {
-          id: `inc-init-${Date.now()}`,
-          amount: startingWalletAmount,
-          source: 'Pocket Money',
-          date: getTodayISO(),
-          note: 'Starting wallet balance',
-          paymentMethod: 'UPI',
-          createdAt: Date.now(),
-        },
-        ...prev,
-      ]);
-    }
+    const nextIncomes: IncomeEntry[] =
+      startingWalletAmount && startingWalletAmount > 0
+        ? [
+            {
+              id: `inc-init-${Date.now()}`,
+              amount: startingWalletAmount,
+              source: 'Pocket Money',
+              date: getTodayISO(),
+              note: 'Starting wallet balance',
+              paymentMethod: 'UPI',
+              createdAt: Date.now(),
+            },
+            ...incomes,
+          ]
+        : incomes;
+
     const currentMonthKey = getMonthKey();
     const joinNow = Date.now();
     const joinOwner = newProfile.name.trim() || 'Student';
-    setGamification((prev) => {
-      const unlocked = (prev.unlockedBadges ?? []).includes('welcome_join')
-        ? prev.unlockedBadges
-        : (['welcome_join', ...(prev.unlockedBadges ?? [])] as BadgeId[]);
-      return {
-        ...prev,
-        unlockedBadges: unlocked,
-        badgeRecords: {
-          ...(prev.badgeRecords ?? {}),
-          welcome_join: prev.badgeRecords?.welcome_join ?? {
-            id: 'welcome_join',
-            earnedAt: joinNow,
-            earnedMonth: currentMonthKey,
-            earnedBy: joinOwner,
-            detail: 'Free welcome gift for joining StudentSpend',
-          },
+    const nextGamification: GamificationState = {
+      ...gamification,
+      unlockedBadges: (gamification.unlockedBadges ?? []).includes('welcome_join')
+        ? gamification.unlockedBadges
+        : (['welcome_join', ...(gamification.unlockedBadges ?? [])] as BadgeId[]),
+      badgeRecords: {
+        ...(gamification.badgeRecords ?? {}),
+        welcome_join: gamification.badgeRecords?.welcome_join ?? {
+          id: 'welcome_join',
+          earnedAt: joinNow,
+          earnedMonth: currentMonthKey,
+          earnedBy: joinOwner,
+          detail: 'Free welcome gift for joining StudentSpend',
         },
-      };
-    });
+      },
+    };
+
+    const nextBudget: BudgetConfig = { ...budget, monthlyLimit: monthlyBudget };
+
+    setProfile(newProfile);
+    setBudget(nextBudget);
+    setIncomes(nextIncomes);
+    setGamification(nextGamification);
+
+    if (activeUserId) {
+      saveAccountData(
+        activeUserId,
+        {
+          profile: newProfile,
+          expenses,
+          incomes: nextIncomes,
+          categories,
+          budget: nextBudget,
+          savingsGoal,
+          recurring,
+          splits,
+          currencyCode,
+          gamification: nextGamification,
+        },
+        newProfile.mobile || activeDisplayId,
+        pendingAuthRef.current
+      );
+      pendingAuthRef.current = undefined;
+      setAccounts(readAccountsIndex());
+    }
+
+    setSignupMobileHint(undefined);
     setActiveTab('dashboard');
     notify(`Welcome, ${newProfile.name}! Free 3D Welcome Badge unlocked!`);
   };
@@ -800,28 +829,56 @@ export default function App() {
     setActiveTab('dashboard');
   };
 
-  const handleLoginWithId = (rawUserId: string) => {
-    const normalized = normalizeUserId(rawUserId);
-    if (!normalized) return;
-    const displayId = rawUserId.trim();
-    const existing = readAccountData(normalized);
+  const handleLoginAuthenticated = (result: LoginAuthResult) => {
+    const existing = result.isNewAccount ? null : readAccountData(result.accountId);
     const nextData = existing ?? createEmptyAccountData();
 
-    loadedForUserIdRef.current = normalized;
+    loadedForUserIdRef.current = result.accountId;
     startupSyncedForUserRef.current = null;
-    writeActiveUserId(normalized);
-    setActiveUserId(normalized);
+    pendingAuthRef.current = result.isNewAccount ? result.authCredentials : undefined;
+    setSignupMobileHint(result.isNewAccount ? result.mobileHint : undefined);
+    writeActiveUserId(result.accountId);
+    setActiveUserId(result.accountId);
     setActiveDisplayId(
-      accounts.find((a) => a.id === normalized)?.displayId || displayId
+      existing?.profile?.mobile ||
+        result.mobileHint ||
+        result.displayId ||
+        result.accountId
     );
     applyAccountDataToState(nextData);
+
+    // If an existing account didn't have a password yet, persist the newly set password without touching its saved data
+    if (!result.isNewAccount && result.authCredentials) {
+      const updatedAccounts = setAccountPassword(
+        result.accountId,
+        result.authCredentials.passwordSalt,
+        result.authCredentials.passwordHash
+      );
+      setAccounts(updatedAccounts);
+    } else {
+      setAccounts(readAccountsIndex());
+    }
+
     clearTransientUi();
 
     if (existing && existing.profile) {
-      notify(`Welcome back, ${existing.profile.name}! Your data is restored.`);
+      notify(
+        result.authCredentials
+          ? `Password saved! Welcome back, ${existing.profile.name} — previous data restored.`
+          : `Welcome back, ${existing.profile.name}! Previous data restored.`
+      );
     } else {
-      notify(`New User ID "${displayId}" ready — start fresh!`, 'info');
+      notify(`New account ready for ${result.displayId} — start fresh!`, 'info');
     }
+  };
+
+  const handleSetCurrentPassword = async (newPassword: string) => {
+    if (!activeUserId) return;
+    const salt = generateSalt();
+    const hash = await hashPassword(newPassword, salt);
+    const updatedAccounts = setAccountPassword(activeUserId, salt, hash);
+    setAccounts(updatedAccounts);
+    notify('Password updated for your account!');
   };
 
   const handleConfirmLogout = () => {
@@ -840,13 +897,15 @@ export default function App() {
           currencyCode,
           gamification,
         },
-        activeDisplayId
+        profile.mobile || activeDisplayId
       );
     }
 
     const previousName = profile?.name;
     loadedForUserIdRef.current = null;
     startupSyncedForUserRef.current = null;
+    pendingAuthRef.current = undefined;
+    setSignupMobileHint(undefined);
     writeActiveUserId(null);
     setActiveUserId(null);
     setActiveDisplayId('');
@@ -855,7 +914,7 @@ export default function App() {
     clearTransientUi();
 
     if (previousName) {
-      notify(`Logged out ${previousName}. Your data is saved under your ID.`, 'info');
+      notify(`Logged out ${previousName}. Sign in with your same number & password to restore your data.`, 'info');
     }
   };
 
@@ -893,7 +952,7 @@ export default function App() {
         {!preloaderDone && <Preloader onDone={handlePreloaderDone} />}
         <LoginScreen
           accounts={accounts}
-          onContinueWithId={handleLoginWithId}
+          onAuthenticated={handleLoginAuthenticated}
           onDeleteAccount={handleDeleteSavedAccount}
         />
         {toastOverlay}
@@ -908,6 +967,7 @@ export default function App() {
         <OnboardingForm
           key={activeUserId}
           userId={activeDisplayId || activeUserId}
+          initialMobile={signupMobileHint}
           initialBudget={budget.monthlyLimit}
           currencyCode={currencyCode}
           onChangeCurrency={setCurrencyCode}
@@ -918,6 +978,11 @@ export default function App() {
       </>
     );
   }
+
+  const activeAccountSummary = accounts.find((a) => a.id === activeUserId);
+  const currentUserHasPassword = Boolean(
+    activeAccountSummary?.passwordHash && activeAccountSummary?.passwordSalt
+  );
 
   const handleOpenQuickAdd = (mode: 'expense' | 'income' = 'expense') => {
     setEditingExpense(null);
@@ -1520,11 +1585,13 @@ export default function App() {
             <SettingsPage
               key={activeUserId}
               userId={activeDisplayId || activeUserId}
+              hasPassword={currentUserHasPassword}
               profile={profile}
               currencyCode={currencyCode}
               categories={categories}
               expenses={expenses}
               onUpdateProfile={setProfile}
+              onSetPassword={handleSetCurrentPassword}
               onChangeCurrency={setCurrencyCode}
               onAddCategory={handleAddCategory}
               onDeleteCategory={handleDeleteCategory}
@@ -1795,7 +1862,7 @@ export default function App() {
       <ConfirmDialog
         open={logoutConfirmOpen}
         title="Log Out?"
-        description={`All data for ${profile.name} will be saved safely under User ID "${activeDisplayId || activeUserId}". You can log back in anytime, or enter a new ID for a clean workspace.`}
+        description={`All data for ${profile.name} will stay saved under "${activeDisplayId || activeUserId}". Sign back in anytime with the same number & password to restore your previous data, or enter a new number to start fresh.`}
         confirmLabel="Log Out"
         onConfirm={handleConfirmLogout}
         onCancel={() => setLogoutConfirmOpen(false)}

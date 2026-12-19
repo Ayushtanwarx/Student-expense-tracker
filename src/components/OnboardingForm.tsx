@@ -7,6 +7,7 @@ import { ProfileAvatar, ProfilePhotoModal } from './ProfileAvatar';
 
 interface OnboardingFormProps {
   userId?: string;
+  initialMobile?: string;
   initialProfile?: UserProfile | null;
   initialBudget: number;
   currencyCode: CurrencyCode;
@@ -24,6 +25,7 @@ interface OnboardingFormProps {
  */
 export const OnboardingForm: React.FC<OnboardingFormProps> = ({
   userId,
+  initialMobile,
   initialProfile,
   initialBudget,
   currencyCode,
@@ -32,7 +34,7 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
   onSaveProfile,
 }) => {
   const [name, setName] = useState(initialProfile?.name ?? '');
-  const [mobile, setMobile] = useState(initialProfile?.mobile ?? '');
+  const [mobile, setMobile] = useState(initialProfile?.mobile ?? initialMobile ?? '');
   const [institution, setInstitution] = useState(initialProfile?.institution ?? '');
   const [courseOrGrade, setCourseOrGrade] = useState(initialProfile?.courseOrGrade ?? '');
   const [monthlyBudgetStr, setMonthlyBudgetStr] = useState(String(initialBudget || 12000));

@@ -1,17 +1,42 @@
-import { ArrowRight, CheckCircle2, Sparkles, Trash2, UserCheck, UserPlus } from 'lucide-react';
-import React, { useMemo, useState } from 'react';
 import {
+  ArrowRight,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Lock,
+  Phone,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+  UserCheck,
+  UserPlus,
+} from 'lucide-react';
+import React, { useMemo, useRef, useState } from 'react';
+import {
+  extractDigits,
+  findExistingAccount,
+  generateSalt,
+  getCanonicalAccountKey,
+  hashPassword,
   isValidUserId,
-  normalizeUserId,
   StoredAccountSummary,
+  verifyPassword,
 } from '../utils/accountStorage';
 import { BrandLogo } from './BrandLogo';
 import { ConfirmDialog } from './ConfirmDialog';
 import { ProfileAvatar } from './ProfileAvatar';
 
+export interface LoginAuthResult {
+  accountId: string;
+  displayId: string;
+  isNewAccount: boolean;
+  mobileHint?: string;
+  authCredentials?: { passwordSalt: string; passwordHash: string };
+}
+
 interface LoginScreenProps {
   accounts: StoredAccountSummary[];
-  onContinueWithId: (rawUserId: string) => void;
+  onAuthenticated: (result: LoginAuthResult) => void;
   onDeleteAccount: (userId: string) => void;
 }
 
@@ -29,27 +54,113 @@ function formatLastActive(ts: number): string {
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({
   accounts,
-  onContinueWithId,
+  onAuthenticated,
   onDeleteAccount,
 }) => {
-  const [userIdInput, setUserIdInput] = useState('');
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deletingAccount, setDeletingAccount] = useState<StoredAccountSummary | null>(null);
+  const passwordInputRef = useRef<HTMLInputElement>(null);
 
-  const normalizedInput = useMemo(() => normalizeUserId(userIdInput), [userIdInput]);
+  const trimmedId = identifier.trim();
   const matchedAccount = useMemo(
-    () => (normalizedInput ? accounts.find((a) => a.id === normalizedInput) ?? null : null),
-    [accounts, normalizedInput]
+    () => (trimmedId.length >= 2 ? findExistingAccount(trimmedId, accounts) : null),
+    [accounts, trimmedId]
   );
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const hasPassword = Boolean(matchedAccount?.passwordHash && matchedAccount?.passwordSalt);
+  const needsNewPassword = !matchedAccount || !hasPassword;
+
+  const handleSelectSavedAccount = (acc: StoredAccountSummary) => {
+    setIdentifier(acc.mobile || acc.displayId || acc.id);
+    setPassword('');
+    setConfirmPassword('');
+    setError(null);
+    setTimeout(() => {
+      passwordInputRef.current?.focus();
+    }, 60);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isValidUserId(userIdInput)) {
-      setError('Enter a valid User ID (2–40 letters, numbers, or mobile number).');
+    if (submitting) return;
+
+    if (!isValidUserId(trimmedId)) {
+      setError('Enter a valid mobile number (10 digits) or User ID.');
       return;
     }
+
+    if (password.length < 4) {
+      setError('Password must be at least 4 characters.');
+      return;
+    }
+
+    setSubmitting(true);
     setError(null);
-    onContinueWithId(userIdInput.trim());
+
+    try {
+      // Re-run lookup including raw localStorage vault scan so previous saved data is never missed
+      const existing = findExistingAccount(trimmedId, accounts);
+
+      if (existing) {
+        if (existing.passwordHash && existing.passwordSalt) {
+          const valid = await verifyPassword(password, existing);
+          if (!valid) {
+            setError('Incorrect password for this mobile number. Please try again.');
+            setSubmitting(false);
+            return;
+          }
+          onAuthenticated({
+            accountId: existing.id,
+            displayId: existing.mobile || existing.displayId || existing.id,
+            isNewAccount: false,
+            mobileHint: existing.mobile,
+          });
+        } else {
+          // Existing account from before passwords were added — set password & keep ALL previous data
+          if (confirmPassword !== password) {
+            setError('Passwords do not match. Confirm your new password to unlock your saved data.');
+            setSubmitting(false);
+            return;
+          }
+          const salt = generateSalt();
+          const hash = await hashPassword(password, salt);
+          onAuthenticated({
+            accountId: existing.id,
+            displayId: existing.mobile || existing.displayId || existing.id,
+            isNewAccount: false,
+            mobileHint: existing.mobile,
+            authCredentials: { passwordSalt: salt, passwordHash: hash },
+          });
+        }
+      } else {
+        // Truly new mobile number / ID — create password & start fresh empty workspace
+        if (confirmPassword !== password) {
+          setError('Passwords do not match. Please re-enter the same password.');
+          setSubmitting(false);
+          return;
+        }
+        const salt = generateSalt();
+        const hash = await hashPassword(password, salt);
+        const canonicalId = getCanonicalAccountKey(trimmedId);
+        const digits = extractDigits(trimmedId);
+        const isPhoneLike = trimmedId.replace(/[a-zA-Z]/g, '') === trimmedId && digits.length >= 10;
+
+        onAuthenticated({
+          accountId: canonicalId,
+          displayId: trimmedId,
+          isNewAccount: true,
+          mobileHint: isPhoneLike ? trimmedId : undefined,
+          authCredentials: { passwordSalt: salt, passwordHash: hash },
+        });
+      }
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -64,13 +175,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           <div className="relative z-10 mt-5">
             <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-purple-100 mb-1">
               <Sparkles className="w-3.5 h-3.5 text-amber-200" />
-              <span>Multi-User Wallet</span>
+              <span>Secure Multi-User Wallet</span>
             </div>
             <h1 className="text-2xl font-bold leading-snug">
-              Enter your User ID
+              Sign in with number &amp; password
             </h1>
             <p className="text-xs sm:text-sm text-purple-100/95 mt-1">
-              Return to your saved wallet or start a fresh workspace with a new ID.
+              Same number &amp; password restores all your previous saved data. A new number starts fresh.
             </p>
           </div>
         </div>
@@ -79,50 +190,129 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           <form onSubmit={handleSubmit} noValidate className="space-y-3.5">
             <div>
               <label
-                htmlFor="login-user-id"
+                htmlFor="login-identifier"
                 className="block text-xs font-semibold text-slate-700 mb-1.5"
               >
-                User ID (Username or Mobile)
+                Mobile Number or User ID
               </label>
-              <input
-                id="login-user-id"
-                type="text"
-                autoComplete="username"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                maxLength={40}
-                placeholder="e.g., ayush, rahul22, or 9876543210"
-                value={userIdInput}
-                onChange={(e) => {
-                  setUserIdInput(e.target.value);
-                  if (error) setError(null);
-                }}
-                className="w-full min-h-[48px] rounded-2xl liquid-glass-input px-4 py-2.5 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-500"
-              />
+              <div className="relative">
+                <Phone className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
+                <input
+                  id="login-identifier"
+                  type="text"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  maxLength={40}
+                  placeholder="e.g., 9876543210 or username"
+                  value={identifier}
+                  onChange={(e) => {
+                    setIdentifier(e.target.value);
+                    if (error) setError(null);
+                  }}
+                  className="w-full min-h-[48px] rounded-2xl liquid-glass-input pl-10 pr-4 py-2.5 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                />
+              </div>
             </div>
 
-            {normalizedInput.length >= 2 && (
+            {trimmedId.length >= 2 && (
               <div
                 className={`rounded-2xl px-3.5 py-2.5 text-xs font-semibold flex items-center gap-2 border ${
                   matchedAccount
-                    ? 'bg-emerald-500/12 border-emerald-300/70 text-emerald-800'
+                    ? hasPassword
+                      ? 'bg-emerald-500/12 border-emerald-300/70 text-emerald-800'
+                      : 'bg-amber-500/14 border-amber-300/80 text-amber-900'
                     : 'bg-violet-500/10 border-violet-300/60 text-violet-800'
                 }`}
               >
                 {matchedAccount ? (
-                  <>
-                    <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
-                    <span className="truncate">
-                      Welcome back, {matchedAccount.name} — saved data will restore
-                    </span>
-                  </>
+                  hasPassword ? (
+                    <>
+                      <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+                      <span className="truncate">
+                        Found {matchedAccount.name} — previous saved data will restore
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <ShieldCheck className="w-4 h-4 shrink-0 text-amber-600" />
+                      <span className="truncate">
+                        Found {matchedAccount.name} — set a password to unlock saved data
+                      </span>
+                    </>
+                  )
                 ) : (
                   <>
                     <UserPlus className="w-4 h-4 shrink-0 text-violet-600" />
-                    <span>New ID — starts with a clean, empty workspace</span>
+                    <span>New number / ID — create a password to start fresh</span>
                   </>
                 )}
+              </div>
+            )}
+
+            <div>
+              <label
+                htmlFor="login-password"
+                className="block text-xs font-semibold text-slate-700 mb-1.5"
+              >
+                {matchedAccount && !hasPassword
+                  ? 'Create Password for Existing Account'
+                  : matchedAccount
+                  ? 'Password'
+                  : 'Create Password'}
+              </label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
+                <input
+                  ref={passwordInputRef}
+                  id="login-password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete={matchedAccount && hasPassword ? 'current-password' : 'new-password'}
+                  maxLength={64}
+                  placeholder={matchedAccount && hasPassword ? 'Enter your password' : 'At least 4 characters'}
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (error) setError(null);
+                  }}
+                  className="w-full min-h-[48px] rounded-2xl liquid-glass-input pl-10 pr-11 py-2.5 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 min-h-[36px] min-w-[36px] rounded-xl flex items-center justify-center text-slate-500 hover:bg-white/60"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            {needsNewPassword && trimmedId.length >= 2 && (
+              <div>
+                <label
+                  htmlFor="login-confirm-password"
+                  className="block text-xs font-semibold text-slate-700 mb-1.5"
+                >
+                  Confirm Password
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
+                  <input
+                    id="login-confirm-password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    maxLength={64}
+                    placeholder="Re-enter your password"
+                    value={confirmPassword}
+                    onChange={(e) => {
+                      setConfirmPassword(e.target.value);
+                      if (error) setError(null);
+                    }}
+                    className="w-full min-h-[48px] rounded-2xl liquid-glass-input pl-10 pr-4 py-2.5 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                  />
+                </div>
               </div>
             )}
 
@@ -134,16 +324,22 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
             <button
               type="submit"
-              className="w-full min-h-[50px] rounded-2xl bg-gradient-to-r from-[#6D28D9] via-[#7C3AED] to-[#8B5CF6] hover:brightness-105 active:scale-[0.99] text-white text-sm font-bold flex items-center justify-center gap-2 shadow-[0_12px_28px_-6px_rgba(124,58,237,0.45),inset_0_1px_1px_rgba(255,255,255,0.45)] border border-white/30 transition-all"
+              disabled={submitting}
+              className="w-full min-h-[50px] rounded-2xl bg-gradient-to-r from-[#6D28D9] via-[#7C3AED] to-[#8B5CF6] hover:brightness-105 active:scale-[0.99] disabled:opacity-70 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-[0_12px_28px_-6px_rgba(124,58,237,0.45),inset_0_1px_1px_rgba(255,255,255,0.45)] border border-white/30 transition-all"
             >
-              {matchedAccount ? (
+              {matchedAccount && hasPassword ? (
                 <>
                   <UserCheck className="w-4 h-4" />
-                  <span>Continue as {matchedAccount.name}</span>
+                  <span>{submitting ? 'Verifying…' : `Log In & Restore ${matchedAccount.name}`}</span>
+                </>
+              ) : matchedAccount ? (
+                <>
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>{submitting ? 'Saving…' : 'Set Password & Open Saved Data'}</span>
                 </>
               ) : (
                 <>
-                  <span>{normalizedInput.length >= 2 ? 'Start New Wallet' : 'Continue'}</span>
+                  <span>{submitting ? 'Creating…' : trimmedId.length >= 2 ? 'Create New Account' : 'Continue'}</span>
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}
@@ -157,54 +353,62 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   Saved on this device
                 </h2>
                 <span className="text-[11px] font-semibold text-slate-500">
-                  Tap to switch
+                  Tap to fill ID
                 </span>
               </div>
 
-              <div className="space-y-2 max-h-56 overflow-y-auto pr-0.5">
-                {accounts.map((acc) => (
-                  <div
-                    key={acc.id}
-                    className="flex items-center gap-2.5 rounded-2xl liquid-glass-subtle p-2.5 hover:bg-white/80 transition-colors"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => onContinueWithId(acc.displayId || acc.id)}
-                      className="flex-1 min-w-0 flex items-center gap-3 text-left"
+              <div className="space-y-2 max-h-52 overflow-y-auto pr-0.5">
+                {accounts.map((acc) => {
+                  const secured = Boolean(acc.passwordHash && acc.passwordSalt);
+                  return (
+                    <div
+                      key={acc.id}
+                      className="flex items-center gap-2.5 rounded-2xl liquid-glass-subtle p-2.5 hover:bg-white/80 transition-colors"
                     >
-                      <ProfileAvatar
-                        name={acc.name}
-                        avatarId={acc.avatarId}
-                        photoUrl={acc.photoUrl}
-                        className="w-10 h-10 rounded-full border border-white/90 shadow-sm shrink-0"
-                        textClassName="text-xs font-bold"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-bold text-slate-900 truncate">
-                          {acc.name}
-                        </p>
-                        <p className="text-[11px] text-slate-600 truncate">
-                          ID: <span className="font-semibold text-violet-700">{acc.displayId}</span> · {formatLastActive(acc.lastActiveAt)}
-                        </p>
-                      </div>
-                      <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDeletingAccount(acc)}
-                      aria-label={`Remove saved account ${acc.displayId}`}
-                      className="min-h-[36px] min-w-[36px] rounded-xl flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-500/10 transition-colors shrink-0"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                ))}
+                      <button
+                        type="button"
+                        onClick={() => handleSelectSavedAccount(acc)}
+                        className="flex-1 min-w-0 flex items-center gap-3 text-left"
+                      >
+                        <ProfileAvatar
+                          name={acc.name}
+                          avatarId={acc.avatarId}
+                          photoUrl={acc.photoUrl}
+                          className="w-10 h-10 rounded-full border border-white/90 shadow-sm shrink-0"
+                          textClassName="text-xs font-bold"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <p className="text-sm font-bold text-slate-900 truncate">
+                              {acc.name}
+                            </p>
+                            {secured && (
+                              <Lock className="w-3 h-3 text-emerald-600 shrink-0" />
+                            )}
+                          </div>
+                          <p className="text-[11px] text-slate-600 truncate">
+                            {acc.mobile || acc.displayId} · {formatLastActive(acc.lastActiveAt)}
+                          </p>
+                        </div>
+                        <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeletingAccount(acc)}
+                        aria-label={`Remove saved account ${acc.displayId}`}
+                        className="min-h-[36px] min-w-[36px] rounded-xl flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-500/10 transition-colors shrink-0"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
 
           <p className="text-[11px] text-center text-slate-500 leading-relaxed">
-            Each User ID keeps its own separate wallet, expenses, budgets, and 3D badges saved privately on this device.
+            Accounts and passwords are stored locally on this device. Logging in with your same number and password always restores your saved history.
           </p>
         </div>
       </div>
@@ -214,7 +418,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         title="Remove Saved Account?"
         description={
           deletingAccount
-            ? `Permanently delete saved data for "${deletingAccount.name}" (ID: ${deletingAccount.displayId}) from this device?`
+            ? `Permanently delete saved data for "${deletingAccount.name}" (${deletingAccount.mobile || deletingAccount.displayId}) from this device?`
             : ''
         }
         confirmLabel="Remove"
