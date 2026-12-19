@@ -1,6 +1,8 @@
 import {
   ArrowRight,
+  Check,
   CheckCircle2,
+  Copy,
   Eye,
   EyeOff,
   Lock,
@@ -11,8 +13,13 @@ import {
   UserCheck,
   UserPlus,
 } from 'lucide-react';
-import { signInWithPopup } from 'firebase/auth';
-import React, { useMemo, useRef, useState } from 'react';
+import {
+  getRedirectResult,
+  signInWithPopup,
+  signInWithRedirect,
+  User,
+} from 'firebase/auth';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { auth, googleProvider } from '../firebase';
 import {
   extractDigits,
@@ -93,9 +100,21 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [googleError, setGoogleError] = useState<string | null>(null);
+  const [unauthorizedHost, setUnauthorizedHost] = useState<string | null>(null);
+  const [copiedHost, setCopiedHost] = useState(false);
+  const [showRedirectFallback, setShowRedirectFallback] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deletingAccount, setDeletingAccount] = useState<StoredAccountSummary | null>(null);
   const passwordInputRef = useRef<HTMLInputElement>(null);
+
+  const isInIframe = useMemo(() => {
+    try {
+      return typeof window !== 'undefined' && window.self !== window.top;
+    } catch {
+      return true;
+    }
+  }, []);
 
   const trimmedId = identifier.trim();
   const matchedAccount = useMemo(
@@ -106,13 +125,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const hasPassword = Boolean(matchedAccount?.passwordHash && matchedAccount?.passwordSalt);
   const needsNewPassword = !matchedAccount || !hasPassword;
 
-  const handleGoogleSignIn = async () => {
-    if (googleLoading || submitting) return;
-    setGoogleLoading(true);
-    setError(null);
-    try {
-      const cred = await signInWithPopup(auth, googleProvider);
-      const user = cred.user;
+  const completeGoogleUserLogin = useCallback(
+    (user: User) => {
       const email = (user.email || '').trim().toLowerCase();
       const googleAccountId = `google_${user.uid.toLowerCase()}`;
 
@@ -150,20 +164,130 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           },
         });
       }
-    } catch (err) {
+    },
+    [accounts, onAuthenticated]
+  );
+
+  const handleGoogleError = useCallback(
+    (err: unknown) => {
       const code =
         typeof err === 'object' && err !== null && 'code' in err
           ? String((err as { code?: unknown }).code)
           : '';
+      const host = typeof window !== 'undefined' ? window.location.hostname : '';
+      setUnauthorizedHost(null);
+      setCopiedHost(false);
+      setShowRedirectFallback(false);
+
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-        setError(null);
-      } else if (code === 'auth/popup-blocked') {
-        setError('Pop-up was blocked by your browser. Allow pop-ups and try Google Sign-In again.');
-      } else {
-        setError('Google Sign-In failed. Please check your internet connection and try again.');
+        setGoogleError(null);
+        return;
       }
+
+      console.error('StudentSpend Google Sign-In error:', code, err);
+
+      if (code === 'auth/unauthorized-domain') {
+        setUnauthorizedHost(host || 'this domain');
+        setGoogleError(
+          `This domain (${host || 'current site'}) is not authorized for Google Sign-In in Firebase yet. Add it in Firebase Console → Authentication → Settings → Authorized domains, or sign in with your mobile number & password below.`
+        );
+      } else if (code === 'auth/popup-blocked') {
+        setShowRedirectFallback(!isInIframe);
+        setGoogleError(
+          isInIframe
+            ? 'Pop-up was blocked by your browser. Allow pop-ups for this site and try again.'
+            : 'Pop-up was blocked on your browser. Allow pop-ups or tap "Try redirect sign-in" below.'
+        );
+      } else if (code === 'auth/operation-not-supported-in-this-environment') {
+        setShowRedirectFallback(!isInIframe);
+        setGoogleError(
+          'This browser blocked the Google pop-up. Open the link in Safari or Chrome, or try redirect sign-in below.'
+        );
+      } else if (code === 'auth/web-storage-unsupported') {
+        setGoogleError(
+          'Browser storage or cookies are blocked (such as in strict Private mode). Allow cookies/storage and try again.'
+        );
+      } else if (code === 'auth/operation-not-allowed') {
+        setGoogleError(
+          'Google Sign-In is not enabled in Firebase Authentication yet. Enable Google under Sign-in method in Firebase Console.'
+        );
+      } else if (code === 'auth/network-request-failed') {
+        setGoogleError(
+          'Could not reach Google Sign-In. Check your internet connection or disable any VPN/ad-blocker and try again.'
+        );
+      } else if (code === 'auth/user-disabled') {
+        setGoogleError('This Google account has been disabled.');
+      } else if (code === 'auth/account-exists-with-different-credential') {
+        setGoogleError('An account already exists with this email using a different sign-in method.');
+      } else if (code === 'auth/internal-error') {
+        setShowRedirectFallback(!isInIframe);
+        setGoogleError(
+          `Google Sign-In hit a browser error (${code}). Try opening in Safari/Chrome or use redirect sign-in below.`
+        );
+      } else {
+        setGoogleError(
+          `Google Sign-In failed${code ? ` (${code})` : ''}. Please try again or use mobile number & password below.`
+        );
+      }
+    },
+    [isInIframe]
+  );
+
+  // Pick up redirect result when returning from mobile redirect sign-in outside iframes
+  useEffect(() => {
+    if (isInIframe) return;
+    let active = true;
+    getRedirectResult(auth)
+      .then((cred) => {
+        if (!active || !cred?.user) return;
+        completeGoogleUserLogin(cred.user);
+      })
+      .catch((err) => {
+        if (!active) return;
+        handleGoogleError(err);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isInIframe, completeGoogleUserLogin, handleGoogleError]);
+
+  const handleGoogleSignIn = async () => {
+    if (googleLoading || submitting) return;
+    setGoogleLoading(true);
+    setGoogleError(null);
+    setError(null);
+    setUnauthorizedHost(null);
+    setShowRedirectFallback(false);
+    try {
+      const cred = await signInWithPopup(auth, googleProvider);
+      completeGoogleUserLogin(cred.user);
+    } catch (err) {
+      handleGoogleError(err);
     } finally {
       setGoogleLoading(false);
+    }
+  };
+
+  const handleGoogleRedirectSignIn = async () => {
+    if (googleLoading || submitting || isInIframe) return;
+    setGoogleLoading(true);
+    setGoogleError(null);
+    try {
+      await signInWithRedirect(auth, googleProvider);
+    } catch (err) {
+      handleGoogleError(err);
+      setGoogleLoading(false);
+    }
+  };
+
+  const handleCopyHost = async () => {
+    if (!unauthorizedHost) return;
+    try {
+      await navigator.clipboard.writeText(unauthorizedHost);
+      setCopiedHost(true);
+      setTimeout(() => setCopiedHost(false), 2000);
+    } catch {
+      // Ignore clipboard failures on older browsers
     }
   };
 
@@ -293,6 +417,50 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             <GoogleMark />
             <span>{googleLoading ? 'Connecting to Google…' : 'Continue with Google'}</span>
           </button>
+
+          {googleError && (
+            <div
+              role="alert"
+              className="rounded-2xl bg-rose-50/90 border border-rose-200/90 px-3.5 py-2.5 space-y-2"
+            >
+              <p className="text-xs font-semibold text-rose-700 leading-relaxed break-words">
+                {googleError}
+              </p>
+              {(unauthorizedHost || showRedirectFallback) && (
+                <div className="flex flex-wrap gap-2">
+                  {unauthorizedHost && (
+                    <button
+                      type="button"
+                      onClick={handleCopyHost}
+                      className="min-h-[32px] px-2.5 py-1 rounded-xl bg-white border border-rose-200 text-[11px] font-bold text-rose-700 inline-flex items-center gap-1.5 hover:bg-rose-50 transition-colors"
+                    >
+                      {copiedHost ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-emerald-600" />
+                          <span className="text-emerald-700">Copied domain</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5" />
+                          <span>Copy {unauthorizedHost}</span>
+                        </>
+                      )}
+                    </button>
+                  )}
+                  {showRedirectFallback && (
+                    <button
+                      type="button"
+                      onClick={handleGoogleRedirectSignIn}
+                      disabled={googleLoading}
+                      className="min-h-[32px] px-3 py-1 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-bold transition-colors disabled:opacity-60"
+                    >
+                      Try redirect sign-in
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="flex items-center gap-3">
             <div className="h-px flex-1 bg-slate-300/60" />
