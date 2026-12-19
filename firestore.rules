@@ -25,11 +25,18 @@ service cloud.firestore {
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
-
     function isValidOptionalString(data, field, maxLen) {
       return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
     }
-
+    function isValidAmount(val) {
+      return val is number && val >= 0 && val <= 100000000;
+    }
+    function isValidDateStr(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+    function isValidPaymentMethod(val) {
+      return val is string && (val == 'UPI' || val == 'Cash' || val == 'Card');
+    }
     function isValidPhotoUrl(data) {
       return !('photoUrl' in data) || (
         data.photoUrl is string &&
@@ -38,7 +45,7 @@ service cloud.firestore {
       );
     }
 
-    // Validation Blueprint synced verbatim with firebase-blueprint.json
+    // Validation Blueprints synced verbatim with firebase-blueprint.json
     function isValidUserProfile(data) {
       return data.keys().hasAll(['uid', 'name', 'email', 'avatarId', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly([
@@ -62,6 +69,194 @@ service cloud.firestore {
         && data.avatarId is string && data.avatarId.size() >= 1 && data.avatarId.size() <= 24 && data.avatarId.matches('^[a-zA-Z0-9_\\-]+$')
         && isValidPhotoUrl(data)
         && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceSettings(data) {
+      return data.keys().hasAll([
+          'uid',
+          'currencyCode',
+          'monthlyLimit',
+          'categoryLimitsJson',
+          'savingsGoalJson',
+          'categoriesJson',
+          'gamificationJson',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'currencyCode',
+          'monthlyLimit',
+          'categoryLimitsJson',
+          'savingsGoalJson',
+          'categoriesJson',
+          'gamificationJson',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string && data.uid == request.auth.uid && isValidId(data.uid)
+        && data.currencyCode is string && (
+          data.currencyCode == 'INR' ||
+          data.currencyCode == 'USD' ||
+          data.currencyCode == 'EUR' ||
+          data.currencyCode == 'GBP' ||
+          data.currencyCode == 'JPY'
+        )
+        && isValidAmount(data.monthlyLimit)
+        && data.categoryLimitsJson is string && data.categoryLimitsJson.size() <= 16000
+        && data.savingsGoalJson is string && data.savingsGoalJson.size() <= 2000
+        && data.categoriesJson is string && data.categoriesJson.size() <= 32000
+        && data.gamificationJson is string && data.gamificationJson.size() <= 64000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExpenseRecord(data) {
+      return data.keys().hasAll([
+          'uid',
+          'id',
+          'amount',
+          'categoryId',
+          'date',
+          'note',
+          'paymentMethod',
+          'createdAtMs',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'id',
+          'amount',
+          'categoryId',
+          'date',
+          'note',
+          'paymentMethod',
+          'createdAtMs',
+          'recurringId',
+          'updatedAt'
+        ])
+        && data.uid is string && data.uid == request.auth.uid && isValidId(data.uid)
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 128
+        && isValidAmount(data.amount)
+        && data.categoryId is string && data.categoryId.size() >= 1 && data.categoryId.size() <= 80
+        && isValidDateStr(data.date)
+        && data.note is string && data.note.size() <= 300
+        && isValidPaymentMethod(data.paymentMethod)
+        && data.createdAtMs is number && data.createdAtMs >= 0
+        && isValidOptionalString(data, 'recurringId', 128)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidIncomeRecord(data) {
+      return data.keys().hasAll([
+          'uid',
+          'id',
+          'amount',
+          'source',
+          'date',
+          'note',
+          'paymentMethod',
+          'createdAtMs',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'id',
+          'amount',
+          'source',
+          'date',
+          'note',
+          'paymentMethod',
+          'createdAtMs',
+          'updatedAt'
+        ])
+        && data.uid is string && data.uid == request.auth.uid && isValidId(data.uid)
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 128
+        && isValidAmount(data.amount)
+        && data.source is string && data.source.size() >= 1 && data.source.size() <= 40
+        && isValidDateStr(data.date)
+        && data.note is string && data.note.size() <= 300
+        && isValidPaymentMethod(data.paymentMethod)
+        && data.createdAtMs is number && data.createdAtMs >= 0
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRecurringRecord(data) {
+      return data.keys().hasAll([
+          'uid',
+          'id',
+          'title',
+          'amount',
+          'categoryId',
+          'paymentMethod',
+          'frequency',
+          'startDate',
+          'active',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'id',
+          'title',
+          'amount',
+          'categoryId',
+          'paymentMethod',
+          'frequency',
+          'startDate',
+          'lastAppliedPeriod',
+          'active',
+          'updatedAt'
+        ])
+        && data.uid is string && data.uid == request.auth.uid && isValidId(data.uid)
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 128
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && isValidAmount(data.amount)
+        && data.categoryId is string && data.categoryId.size() >= 1 && data.categoryId.size() <= 80
+        && isValidPaymentMethod(data.paymentMethod)
+        && data.frequency is string && (data.frequency == 'daily' || data.frequency == 'monthly' || data.frequency == 'yearly')
+        && isValidDateStr(data.startDate)
+        && isValidOptionalString(data, 'lastAppliedPeriod', 16)
+        && data.active is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSplitRecord(data) {
+      return data.keys().hasAll([
+          'uid',
+          'id',
+          'title',
+          'totalAmount',
+          'myShare',
+          'date',
+          'categoryId',
+          'participantsJson',
+          'createdAtMs',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'id',
+          'title',
+          'totalAmount',
+          'myShare',
+          'date',
+          'categoryId',
+          'participantsJson',
+          'createdAtMs',
+          'senderExpenseId',
+          'updatedAt'
+        ])
+        && data.uid is string && data.uid == request.auth.uid && isValidId(data.uid)
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 128
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && isValidAmount(data.totalAmount)
+        && isValidAmount(data.myShare)
+        && isValidDateStr(data.date)
+        && data.categoryId is string && data.categoryId.size() >= 1 && data.categoryId.size() <= 80
+        && data.participantsJson is string && data.participantsJson.size() <= 16000
+        && data.createdAtMs is number && data.createdAtMs >= 0
+        && isValidOptionalString(data, 'senderExpenseId', 128)
         && data.updatedAt is timestamp;
     }
 
@@ -96,6 +291,173 @@ service cloud.firestore {
         ]);
 
       allow delete: if isValidId(userId) && isOwner(userId);
+
+      // Single workspace settings doc (docId == 'workspace')
+      match /settings/{docId} {
+        allow get: if isValidId(userId) && docId == 'workspace' && isOwner(userId);
+        allow list: if false;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && docId == 'workspace'
+          && isOwner(userId)
+          && isValidWorkspaceSettings(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && docId == 'workspace'
+          && isOwner(userId)
+          && isValidWorkspaceSettings(incoming())
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'currencyCode',
+            'monthlyLimit',
+            'categoryLimitsJson',
+            'savingsGoalJson',
+            'categoriesJson',
+            'gamificationJson',
+            'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) && docId == 'workspace' && isOwner(userId);
+      }
+
+      // Owner-only expenses subcollection
+      match /expenses/{expenseId} {
+        allow get, list: if isValidId(userId) && isOwner(userId);
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(expenseId)
+          && isOwner(userId)
+          && isValidExpenseRecord(incoming())
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(expenseId)
+          && isOwner(userId)
+          && isValidExpenseRecord(incoming())
+          && incoming().uid == existing().uid
+          && incoming().id == existing().id
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'amount',
+            'categoryId',
+            'date',
+            'note',
+            'paymentMethod',
+            'createdAtMs',
+            'recurringId',
+            'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) && isValidId(expenseId) && isOwner(userId);
+      }
+
+      // Owner-only incomes subcollection
+      match /incomes/{incomeId} {
+        allow get, list: if isValidId(userId) && isOwner(userId);
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(incomeId)
+          && isOwner(userId)
+          && isValidIncomeRecord(incoming())
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(incomeId)
+          && isOwner(userId)
+          && isValidIncomeRecord(incoming())
+          && incoming().uid == existing().uid
+          && incoming().id == existing().id
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'amount',
+            'source',
+            'date',
+            'note',
+            'paymentMethod',
+            'createdAtMs',
+            'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) && isValidId(incomeId) && isOwner(userId);
+      }
+
+      // Owner-only fixed recurring bills subcollection
+      match /recurring/{recurringId} {
+        allow get, list: if isValidId(userId) && isOwner(userId);
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(recurringId)
+          && isOwner(userId)
+          && isValidRecurringRecord(incoming())
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(recurringId)
+          && isOwner(userId)
+          && isValidRecurringRecord(incoming())
+          && incoming().uid == existing().uid
+          && incoming().id == existing().id
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title',
+            'amount',
+            'categoryId',
+            'paymentMethod',
+            'frequency',
+            'startDate',
+            'lastAppliedPeriod',
+            'active',
+            'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) && isValidId(recurringId) && isOwner(userId);
+      }
+
+      // Owner-only split bills subcollection
+      match /splits/{splitId} {
+        allow get, list: if isValidId(userId) && isOwner(userId);
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(splitId)
+          && isOwner(userId)
+          && isValidSplitRecord(incoming())
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(splitId)
+          && isOwner(userId)
+          && isValidSplitRecord(incoming())
+          && incoming().uid == existing().uid
+          && incoming().id == existing().id
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title',
+            'totalAmount',
+            'myShare',
+            'date',
+            'categoryId',
+            'participantsJson',
+            'createdAtMs',
+            'senderExpenseId',
+            'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) && isValidId(splitId) && isOwner(userId);
+      }
     }
   }
 }

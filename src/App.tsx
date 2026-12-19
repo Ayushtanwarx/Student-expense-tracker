@@ -18,6 +18,15 @@ import {
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { auth, syncGoogleUserProfileToFirestore } from './firebase';
+import {
+  CloudSyncTracker,
+  createCloudSyncTracker,
+  fetchCloudAccountData,
+  pushFullWorkspaceToCloud,
+  subscribeToCloudAccount,
+  syncWorkspaceDiffToCloud,
+  toSafeDocId,
+} from './utils/cloudSync';
 import { BadgeGiftModal } from './components/Badge3DCard';
 import { BadgesPage } from './components/BadgesPage';
 import { BrandLogo } from './components/BrandLogo';
@@ -246,10 +255,26 @@ export default function App() {
     { email?: string; firebaseUid?: string; authProvider?: 'google' | 'local' } | undefined
   >(undefined);
 
-  // Keep Firebase Auth listener active without disturbing local password sessions
+  const [firebaseUserUid, setFirebaseUserUid] = useState<string | null>(
+    () => (auth.currentUser && auth.currentUser.emailVerified ? auth.currentUser.uid : null)
+  );
+  const [cloudChecking, setCloudChecking] = useState(false);
+
+  const cloudTrackerRef = useRef<CloudSyncTracker | null>(null);
+  const cloudReadyUidRef = useRef<string | null>(null);
+  const cloudSyncTimerRef = useRef<number | null>(null);
+  const cloudSyncInFlightRef = useRef(false);
+  const cloudSyncPendingRef = useRef(false);
+  const cloudNotifiedForUidRef = useRef<string | null>(null);
+
+  // Keep Firebase Auth state synced reactively without disturbing local password sessions
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, () => {
-      // Session state is managed in isolated per-user vaults; listener ensures clean Firebase auth restoration.
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      if (user && user.emailVerified) {
+        setFirebaseUserUid(user.uid);
+      } else {
+        setFirebaseUserUid(null);
+      }
     });
     return () => unsubscribe();
   }, []);
@@ -307,6 +332,31 @@ export default function App() {
   const startupSyncedForUserRef = useRef<string | null>(null);
   const loadedForUserIdRef = useRef<string | null>(initialSession.activeUserId);
 
+  const latestDataRef = useRef({
+    profile,
+    expenses,
+    incomes,
+    categories,
+    budget,
+    savingsGoal,
+    recurring,
+    splits,
+    currencyCode,
+    gamification,
+  });
+  latestDataRef.current = {
+    profile,
+    expenses,
+    incomes,
+    categories,
+    budget,
+    savingsGoal,
+    recurring,
+    splits,
+    currencyCode,
+    gamification,
+  };
+
   // Synchronously persist active user's entire workspace to their isolated vault
   useEffect(() => {
     if (!activeUserId) return;
@@ -350,6 +400,338 @@ export default function App() {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 3600);
   }, []);
+
+  const hasMeaningfulLocalData = (d: ReturnType<typeof createEmptyAccountData>) =>
+    d.expenses.length > 0 ||
+    d.incomes.length > 0 ||
+    d.recurring.length > 0 ||
+    d.splits.length > 0 ||
+    d.budget.monthlyLimit > 0 ||
+    Boolean(d.savingsGoal);
+
+  // Full cross-device Firestore bootstrap & live listener for active Google-authenticated account
+  useEffect(() => {
+    if (!firebaseUserUid || !activeUserId) {
+      cloudReadyUidRef.current = null;
+      cloudTrackerRef.current = null;
+      setCloudChecking(false);
+      return;
+    }
+
+    const expectedGoogleId = `google_${firebaseUserUid.toLowerCase()}`;
+    const activeSummary = readAccountsIndex().find((a) => a.id === activeUserId);
+    const matchesGoogleAccount =
+      activeUserId === expectedGoogleId ||
+      (activeSummary?.authProvider === 'google' && activeSummary.firebaseUid === firebaseUserUid);
+
+    if (!matchesGoogleAccount) {
+      return;
+    }
+
+    let cancelled = false;
+    let unsubscribeCloud: (() => void) | null = null;
+    const localAtStart = latestDataRef.current;
+
+    const needsCheckingBanner = !localAtStart.profile;
+    if (needsCheckingBanner) {
+      setCloudChecking(true);
+    }
+
+    const attachListeners = (uid: string) => {
+      unsubscribeCloud = subscribeToCloudAccount(uid, {
+        onProfile: (remoteProfile) => {
+          if (cancelled) return;
+          setProfile((prev) => {
+            const preservedPhoto =
+              !remoteProfile.photoUrl && prev?.photoUrl?.startsWith('data:image/')
+                ? prev.photoUrl
+                : remoteProfile.photoUrl;
+            return { ...remoteProfile, photoUrl: preservedPhoto };
+          });
+        },
+        onWorkspace: (ws) => {
+          if (cancelled) return;
+          const tracker = cloudTrackerRef.current;
+          if (tracker) {
+            tracker.workspaceDocExists = true;
+            tracker.workspaceHash = JSON.stringify({
+              currencyCode: ws.currencyCode,
+              monthlyLimit: Math.max(0, Math.min(100000000, Math.round((ws.budget?.monthlyLimit ?? 0) * 100) / 100)),
+              categoryLimitsJson: JSON.stringify(ws.budget?.categoryLimits ?? {}),
+              savingsGoalJson: JSON.stringify(ws.savingsGoal ?? null),
+              categoriesJson: JSON.stringify(ws.categories ?? DEFAULT_CATEGORIES),
+              gamificationJson: JSON.stringify(ws.gamification ?? createEmptyGamification()),
+            });
+          }
+          setCurrencyCode(ws.currencyCode);
+          setBudget(ws.budget);
+          setSavingsGoal(ws.savingsGoal);
+          setCategories(ws.categories);
+          setGamification(ws.gamification);
+        },
+        onExpenses: (list) => {
+          if (cancelled) return;
+          const tracker = cloudTrackerRef.current;
+          if (tracker) {
+            tracker.expenses = new Map(
+              list.map((item) => {
+                const payload: Record<string, unknown> = {
+                  amount: Math.max(0, Math.min(100000000, Math.round(item.amount * 100) / 100)),
+                  categoryId: (item.categoryId || 'other').trim().slice(0, 80) || 'other',
+                  date: item.date,
+                  note: (item.note || '').slice(0, 300),
+                  paymentMethod: item.paymentMethod,
+                  createdAtMs: item.createdAt,
+                };
+                if (item.recurringId) payload.recurringId = item.recurringId.slice(0, 128);
+                return [toSafeDocId(item.id), JSON.stringify(payload)];
+              })
+            );
+          }
+          setExpenses(list);
+        },
+        onIncomes: (list) => {
+          if (cancelled) return;
+          const tracker = cloudTrackerRef.current;
+          if (tracker) {
+            tracker.incomes = new Map(
+              list.map((item) => [
+                toSafeDocId(item.id),
+                JSON.stringify({
+                  amount: Math.max(0, Math.min(100000000, Math.round(item.amount * 100) / 100)),
+                  source: (item.source || 'Other').trim().slice(0, 40) || 'Other',
+                  date: item.date,
+                  note: (item.note || '').slice(0, 300),
+                  paymentMethod: item.paymentMethod,
+                  createdAtMs: item.createdAt,
+                }),
+              ])
+            );
+          }
+          setIncomes(list);
+        },
+        onRecurring: (list) => {
+          if (cancelled) return;
+          const tracker = cloudTrackerRef.current;
+          if (tracker) {
+            tracker.recurring = new Map(
+              list.map((item) => {
+                const payload: Record<string, unknown> = {
+                  title: (item.title || 'Fixed Bill').trim().slice(0, 120) || 'Fixed Bill',
+                  amount: Math.max(0, Math.min(100000000, Math.round(item.amount * 100) / 100)),
+                  categoryId: (item.categoryId || 'other').trim().slice(0, 80) || 'other',
+                  paymentMethod: item.paymentMethod,
+                  frequency: item.frequency,
+                  startDate: item.startDate,
+                  active: Boolean(item.active),
+                };
+                if (item.lastAppliedPeriod) {
+                  payload.lastAppliedPeriod = item.lastAppliedPeriod.slice(0, 16);
+                }
+                return [toSafeDocId(item.id), JSON.stringify(payload)];
+              })
+            );
+          }
+          setRecurring(list);
+        },
+        onSplits: (list) => {
+          if (cancelled) return;
+          const tracker = cloudTrackerRef.current;
+          if (tracker) {
+            tracker.splits = new Map(
+              list.map((item) => {
+                const payload: Record<string, unknown> = {
+                  title: (item.title || 'Split Bill').trim().slice(0, 120) || 'Split Bill',
+                  totalAmount: Math.max(0, Math.min(100000000, Math.round(item.totalAmount * 100) / 100)),
+                  myShare: Math.max(0, Math.min(100000000, Math.round(item.myShare * 100) / 100)),
+                  date: item.date,
+                  categoryId: (item.categoryId || 'other').trim().slice(0, 80) || 'other',
+                  participantsJson: JSON.stringify(item.participants ?? []),
+                  createdAtMs: item.createdAt,
+                };
+                if (item.senderExpenseId) {
+                  payload.senderExpenseId = item.senderExpenseId.slice(0, 128);
+                }
+                return [toSafeDocId(item.id), JSON.stringify(payload)];
+              })
+            );
+          }
+          setSplits(list);
+        },
+        onError: (err) => {
+          console.warn('StudentSpend: Live cloud sync warning.', err);
+        },
+      });
+    };
+
+    const bootstrapCloud = async () => {
+      try {
+        const cloud = await fetchCloudAccountData(firebaseUserUid);
+        if (cancelled) return;
+
+        const currentLocal = latestDataRef.current;
+        const localHasData = hasMeaningfulLocalData(currentLocal);
+        const cloudHasTransactions = Boolean(
+          cloud.data &&
+            (cloud.data.expenses.length > 0 ||
+              cloud.data.incomes.length > 0 ||
+              cloud.data.recurring.length > 0 ||
+              cloud.data.splits.length > 0)
+        );
+        const userEmail = (auth.currentUser?.email || cloud.email || activeDisplayId || '').trim().toLowerCase();
+
+        if ((!cloud.hasWorkspace || (!cloudHasTransactions && localHasData)) && localHasData && currentLocal.profile) {
+          // Migrate PC's existing localStorage data up to Firestore so Phone immediately sees it
+          const tracker = createCloudSyncTracker(firebaseUserUid);
+          cloudTrackerRef.current = tracker;
+          if (userEmail) {
+            await syncGoogleUserProfileToFirestore(currentLocal.profile, userEmail).catch((err) => {
+              console.warn('StudentSpend: Profile sync skipped during migration.', err);
+            });
+          }
+          await pushFullWorkspaceToCloud(firebaseUserUid, currentLocal, tracker);
+          cloudReadyUidRef.current = firebaseUserUid;
+          if (cloudNotifiedForUidRef.current !== firebaseUserUid) {
+            cloudNotifiedForUidRef.current = firebaseUserUid;
+            notify('Your wallet data is now synced to the cloud across devices!');
+          }
+        } else if (cloud.data && (cloud.hasWorkspace || cloud.hasProfile)) {
+          // Restore cloud data onto this device (e.g., Phone logging into PC's Google account)
+          const preservedPhoto =
+            !cloud.data.profile?.photoUrl && currentLocal.profile?.photoUrl?.startsWith('data:image/')
+              ? currentLocal.profile.photoUrl
+              : cloud.data.profile?.photoUrl;
+          const mergedData = {
+            ...cloud.data,
+            profile: cloud.data.profile
+              ? { ...cloud.data.profile, photoUrl: preservedPhoto }
+              : currentLocal.profile,
+          };
+
+          const tracker = createCloudSyncTracker(firebaseUserUid, mergedData, cloud.hasWorkspace);
+          cloudTrackerRef.current = tracker;
+          loadedForUserIdRef.current = activeUserId;
+          setProfile(mergedData.profile);
+          setExpenses(mergedData.expenses);
+          setIncomes(mergedData.incomes);
+          setCategories(mergedData.categories);
+          setBudget(mergedData.budget);
+          setSavingsGoal(mergedData.savingsGoal);
+          setRecurring(mergedData.recurring);
+          setSplits(mergedData.splits);
+          setCurrencyCode(mergedData.currencyCode);
+          setGamification(mergedData.gamification);
+
+          if (mergedData.profile) {
+            saveAccountData(
+              activeUserId,
+              mergedData,
+              userEmail || mergedData.profile.mobile || activeDisplayId,
+              undefined,
+              {
+                email: userEmail || undefined,
+                firebaseUid: firebaseUserUid,
+                authProvider: 'google',
+              }
+            );
+            setAccounts(readAccountsIndex());
+            setSignupGoogleHint(undefined);
+            pendingGoogleRef.current = undefined;
+          }
+
+          cloudReadyUidRef.current = firebaseUserUid;
+          if (cloudHasTransactions && cloudNotifiedForUidRef.current !== firebaseUserUid) {
+            cloudNotifiedForUidRef.current = firebaseUserUid;
+            notify('Synced your saved wallet data from Google!');
+          }
+        } else {
+          // Truly new empty Google account — prepare tracker without poisoning cloud yet
+          cloudTrackerRef.current = createCloudSyncTracker(firebaseUserUid);
+          cloudReadyUidRef.current = firebaseUserUid;
+        }
+
+        if (!cancelled) {
+          attachListeners(firebaseUserUid);
+        }
+      } catch (err) {
+        console.warn('StudentSpend: Could not bootstrap cloud sync.', err);
+      } finally {
+        if (!cancelled) {
+          setCloudChecking(false);
+        }
+      }
+    };
+
+    void bootstrapCloud();
+
+    return () => {
+      cancelled = true;
+      if (unsubscribeCloud) {
+        unsubscribeCloud();
+      }
+    };
+  }, [firebaseUserUid, activeUserId, notify]);
+
+  // Debounced diff-based push of changes to Firestore (PC <-> Phone)
+  const triggerCloudDiffSync = useCallback(async () => {
+    const uid = cloudReadyUidRef.current;
+    const tracker = cloudTrackerRef.current;
+    if (!uid || !tracker || !auth.currentUser || auth.currentUser.uid !== uid) return;
+    const current = latestDataRef.current;
+    if (!current.profile) return;
+
+    if (cloudSyncInFlightRef.current) {
+      cloudSyncPendingRef.current = true;
+      return;
+    }
+
+    cloudSyncInFlightRef.current = true;
+    try {
+      await syncWorkspaceDiffToCloud(uid, tracker, current);
+    } catch (err) {
+      console.warn('StudentSpend: Cloud diff sync failed.', err);
+    } finally {
+      cloudSyncInFlightRef.current = false;
+      if (cloudSyncPendingRef.current) {
+        cloudSyncPendingRef.current = false;
+        void triggerCloudDiffSync();
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!firebaseUserUid || !profile) return;
+    if (cloudReadyUidRef.current !== firebaseUserUid) return;
+    if (!cloudTrackerRef.current) return;
+
+    if (cloudSyncTimerRef.current !== null) {
+      window.clearTimeout(cloudSyncTimerRef.current);
+    }
+    cloudSyncTimerRef.current = window.setTimeout(() => {
+      cloudSyncTimerRef.current = null;
+      void triggerCloudDiffSync();
+    }, 1200);
+
+    return () => {
+      if (cloudSyncTimerRef.current !== null) {
+        window.clearTimeout(cloudSyncTimerRef.current);
+        cloudSyncTimerRef.current = null;
+      }
+    };
+  }, [
+    firebaseUserUid,
+    profile,
+    expenses,
+    incomes,
+    categories,
+    budget,
+    savingsGoal,
+    recurring,
+    splits,
+    currencyCode,
+    gamification,
+    triggerCloudDiffSync,
+  ]);
 
   // Per-user startup sanitation + real streak validation + fixed auto-cut expense processing
   useEffect(() => {
@@ -852,10 +1234,27 @@ export default function App() {
         pendingAuthRef.current,
         googleMeta
       );
-      if (googleMeta?.authProvider === 'google' && googleMeta.email) {
-        void syncGoogleUserProfileToFirestore(newProfile, googleMeta.email).catch((err) => {
-          console.warn('StudentSpend: Firestore profile sync skipped.', err);
-        });
+      if (googleMeta?.authProvider === 'google' && googleMeta.email && auth.currentUser) {
+        const uid = auth.currentUser.uid;
+        const fullOnboardingData = {
+          profile: newProfile,
+          expenses,
+          incomes: nextIncomes,
+          categories,
+          budget: nextBudget,
+          savingsGoal,
+          recurring,
+          splits,
+          currencyCode,
+          gamification: nextGamification,
+        };
+        const tracker = cloudTrackerRef.current ?? createCloudSyncTracker(uid);
+        cloudTrackerRef.current = tracker;
+        void syncGoogleUserProfileToFirestore(newProfile, googleMeta.email)
+          .then(() => pushFullWorkspaceToCloud(uid, fullOnboardingData, tracker))
+          .catch((err) => {
+            console.warn('StudentSpend: Firestore onboarding sync skipped.', err);
+          });
       }
       pendingAuthRef.current = undefined;
       pendingGoogleRef.current = undefined;
@@ -959,6 +1358,12 @@ export default function App() {
     const pendingCount = getIncomingPendingRequests(freshRequests, result.accountId).length;
     const updatesCount = getSenderSplitUpdates(freshRequests, result.accountId).length;
 
+    if (result.googleHint && result.isNewAccount && !existing?.profile) {
+      // Hold onboarding briefly while checking Firestore for existing PC data under this Google account
+      setCloudChecking(true);
+      cloudNotifiedForUidRef.current = null;
+    }
+
     if (existing && existing.profile) {
       notify(
         result.authCredentials
@@ -984,7 +1389,7 @@ export default function App() {
           );
         }, 700);
       }
-    } else {
+    } else if (!result.googleHint) {
       notify(`New account ready for ${result.displayId} — start fresh!`, 'info');
     }
   };
@@ -1020,10 +1425,23 @@ export default function App() {
 
     const previousName = profile?.name;
     const wasGoogleUser = accounts.find((a) => a.id === activeUserId)?.authProvider === 'google';
+    if (cloudSyncTimerRef.current !== null) {
+      window.clearTimeout(cloudSyncTimerRef.current);
+      cloudSyncTimerRef.current = null;
+    }
+
+    const activeUid = cloudReadyUidRef.current;
+    const activeTracker = cloudTrackerRef.current;
+    const snapshotBeforeLogout = latestDataRef.current;
+
     loadedForUserIdRef.current = null;
     startupSyncedForUserRef.current = null;
     pendingAuthRef.current = undefined;
     pendingGoogleRef.current = undefined;
+    cloudReadyUidRef.current = null;
+    cloudTrackerRef.current = null;
+    cloudNotifiedForUidRef.current = null;
+    setCloudChecking(false);
     setSignupMobileHint(undefined);
     setSignupGoogleHint(undefined);
     writeActiveUserId(null);
@@ -1032,7 +1450,18 @@ export default function App() {
     applyAccountDataToState(createEmptyAccountData());
     setAccounts(readAccountsIndex());
     clearTransientUi();
-    void signOut(auth).catch(() => {});
+
+    const finishSignOut = async () => {
+      if (wasGoogleUser && activeUid && activeTracker && snapshotBeforeLogout.profile && auth.currentUser?.uid === activeUid) {
+        try {
+          await syncWorkspaceDiffToCloud(activeUid, activeTracker, snapshotBeforeLogout);
+        } catch (err) {
+          console.warn('StudentSpend: Final logout sync skipped.', err);
+        }
+      }
+      await signOut(auth).catch(() => {});
+    };
+    void finishSignOut();
 
     if (previousName) {
       notify(
@@ -1087,6 +1516,26 @@ export default function App() {
   }
 
   if (!profile) {
+    if (cloudChecking) {
+      return (
+        <div className="min-h-dvh liquid-bg-mesh flex items-center justify-center p-4">
+          {!preloaderDone && <Preloader onDone={handlePreloaderDone} />}
+          <div className="w-full max-w-sm rounded-3xl liquid-glass-modal p-8 text-center space-y-4">
+            <div className="mx-auto w-14 h-14 rounded-2xl bg-violet-100 flex items-center justify-center">
+              <BrandLogo className="w-10 h-10 rounded-xl shadow-sm" />
+            </div>
+            <div className="space-y-1">
+              <p className="text-base font-bold text-slate-900">Syncing your wallet…</p>
+              <p className="text-xs text-slate-600">
+                Checking your Google account for saved data from your other devices.
+              </p>
+            </div>
+            <div className="mx-auto w-6 h-6 rounded-full border-2 border-violet-200 border-t-violet-600 animate-spin" />
+          </div>
+          {toastOverlay}
+        </div>
+      );
+    }
     return (
       <>
         {!preloaderDone && <Preloader onDone={handlePreloaderDone} />}

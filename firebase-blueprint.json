@@ -62,12 +62,162 @@
         }
       },
       "required": ["uid", "name", "email", "avatarId", "createdAt", "updatedAt"]
+    },
+    "WorkspaceSettings": {
+      "title": "WorkspaceSettings",
+      "description": "Compact owner-only preferences, budgets, categories, savings goal, and gamification state synced across devices.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "currencyCode": {
+          "type": "string",
+          "enum": ["INR", "USD", "EUR", "GBP", "JPY"]
+        },
+        "monthlyLimit": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100000000
+        },
+        "categoryLimitsJson": {
+          "type": "string",
+          "maxLength": 16000
+        },
+        "savingsGoalJson": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "categoriesJson": {
+          "type": "string",
+          "maxLength": 32000
+        },
+        "gamificationJson": {
+          "type": "string",
+          "maxLength": 64000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "currencyCode",
+        "monthlyLimit",
+        "categoryLimitsJson",
+        "savingsGoalJson",
+        "categoriesJson",
+        "gamificationJson",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ExpenseRecord": {
+      "title": "ExpenseRecord",
+      "description": "Individual student expense synced across devices.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "amount": { "type": "number", "minimum": 0, "maximum": 100000000 },
+        "categoryId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "note": { "type": "string", "maxLength": 300 },
+        "paymentMethod": { "type": "string", "enum": ["UPI", "Cash", "Card"] },
+        "createdAtMs": { "type": "number", "minimum": 0 },
+        "recurringId": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "id", "amount", "categoryId", "date", "note", "paymentMethod", "createdAtMs", "updatedAt"]
+    },
+    "IncomeRecord": {
+      "title": "IncomeRecord",
+      "description": "Individual inward money / wallet top-up synced across devices.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "amount": { "type": "number", "minimum": 0, "maximum": 100000000 },
+        "source": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "note": { "type": "string", "maxLength": 300 },
+        "paymentMethod": { "type": "string", "enum": ["UPI", "Cash", "Card"] },
+        "createdAtMs": { "type": "number", "minimum": 0 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "id", "amount", "source", "date", "note", "paymentMethod", "createdAtMs", "updatedAt"]
+    },
+    "RecurringRecord": {
+      "title": "RecurringRecord",
+      "description": "Fixed / auto-deducted bill synced across devices.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "amount": { "type": "number", "minimum": 0, "maximum": 100000000 },
+        "categoryId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "paymentMethod": { "type": "string", "enum": ["UPI", "Cash", "Card"] },
+        "frequency": { "type": "string", "enum": ["daily", "monthly", "yearly"] },
+        "startDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "lastAppliedPeriod": { "type": "string", "maxLength": 16 },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "id", "title", "amount", "categoryId", "paymentMethod", "frequency", "startDate", "active", "updatedAt"]
+    },
+    "SplitRecord": {
+      "title": "SplitRecord",
+      "description": "Split bill record synced across devices.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "totalAmount": { "type": "number", "minimum": 0, "maximum": 100000000 },
+        "myShare": { "type": "number", "minimum": 0, "maximum": 100000000 },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "categoryId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "participantsJson": { "type": "string", "maxLength": 16000 },
+        "createdAtMs": { "type": "number", "minimum": 0 },
+        "senderExpenseId": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "id", "title", "totalAmount", "myShare", "date", "categoryId", "participantsJson", "createdAtMs", "updatedAt"]
     }
   },
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
       "description": "Owner-only private profile document for each Google-authenticated StudentSpend user."
+    },
+    "/users/{userId}/settings/{docId}": {
+      "schema": { "$ref": "#/entities/WorkspaceSettings" },
+      "description": "Owner-only workspace settings document (docId: workspace)."
+    },
+    "/users/{userId}/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/ExpenseRecord" },
+      "description": "Owner-only expense entries synced across devices."
+    },
+    "/users/{userId}/incomes/{incomeId}": {
+      "schema": { "$ref": "#/entities/IncomeRecord" },
+      "description": "Owner-only inward money entries synced across devices."
+    },
+    "/users/{userId}/recurring/{recurringId}": {
+      "schema": { "$ref": "#/entities/RecurringRecord" },
+      "description": "Owner-only fixed auto-deducted bills synced across devices."
+    },
+    "/users/{userId}/splits/{splitId}": {
+      "schema": { "$ref": "#/entities/SplitRecord" },
+      "description": "Owner-only split bill records synced across devices."
     }
   }
 }
