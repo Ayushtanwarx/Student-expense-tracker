@@ -1,5 +1,6 @@
 import {
   CheckCircle2,
+  Clock,
   Pencil,
   Plus,
   RotateCcw,
@@ -7,6 +8,7 @@ import {
   Trash2,
   Users,
   Wallet,
+  XCircle,
 } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import { PAYMENT_METHODS } from '../constants/defaults';
@@ -103,7 +105,7 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
 
   const pendingOwedTotal = splits.reduce((sum, s) => {
     const unsettled = s.participants
-      .filter((p) => !p.settled)
+      .filter((p) => !p.settled && p.status !== 'declined')
       .reduce((pSum, p) => pSum + p.share, 0);
     return sum + unsettled;
   }, 0);
@@ -473,18 +475,37 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
                           </span>
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={() => onToggleSplitSettled(split.id, person.name)}
-                          className={`min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-semibold transition-colors ${
-                            person.settled
-                              ? 'bg-emerald-500/15 text-emerald-700 border border-emerald-200'
-                              : 'liquid-glass-pill text-slate-700 hover:bg-white/80'
-                          }`}
-                        >
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          {person.settled ? 'Settled' : 'Mark settled'}
-                        </button>
+                        {person.accountId ? (
+                          person.status === 'accepted' || person.settled ? (
+                            <span className="min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-semibold bg-emerald-500/15 text-emerald-700 border border-emerald-200">
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              Accepted · Paid
+                            </span>
+                          ) : person.status === 'declined' ? (
+                            <span className="min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-semibold bg-rose-500/12 text-rose-700 border border-rose-200">
+                              <XCircle className="w-3.5 h-3.5" />
+                              Declined (not split)
+                            </span>
+                          ) : (
+                            <span className="min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-semibold bg-amber-500/15 text-amber-800 border border-amber-200">
+                              <Clock className="w-3.5 h-3.5" />
+                              Waiting for friend
+                            </span>
+                          )
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => onToggleSplitSettled(split.id, person.name)}
+                            className={`min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-semibold transition-colors ${
+                              person.settled
+                                ? 'bg-emerald-500/15 text-emerald-700 border border-emerald-200'
+                                : 'liquid-glass-pill text-slate-700 hover:bg-white/80'
+                            }`}
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            {person.settled ? 'Settled' : 'Mark settled'}
+                          </button>
+                        )}
                       </div>
                     ))}
                   </div>

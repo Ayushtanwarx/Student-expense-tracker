@@ -22,7 +22,7 @@ import { BrandLogo } from './components/BrandLogo';
 import { BudgetPage } from './components/BudgetPage';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { Dashboard } from './components/Dashboard';
-import { ExpenseForm } from './components/ExpenseForm';
+import { ExpenseForm, SplitRecipientInput } from './components/ExpenseForm';
 import { InsightsPage } from './components/InsightsPage';
 import { LoginAuthResult, LoginScreen } from './components/LoginScreen';
 import { OnboardingForm } from './components/OnboardingForm';
@@ -30,6 +30,7 @@ import { Preloader } from './components/Preloader';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
 import { ProfileAvatar } from './components/ProfileAvatar';
 import { SettingsPage } from './components/SettingsPage';
+import { SplitAlertsSection } from './components/SplitAlertsSection';
 import { TransactionsPage } from './components/TransactionsPage';
 import {
   BADGE_DEFINITIONS,
@@ -48,8 +49,20 @@ import {
   saveAccountData,
   setAccountPassword,
   StoredAccountSummary,
+  verifyPassword,
   writeActiveUserId,
 } from './utils/accountStorage';
+import {
+  addSplitRequests,
+  buildFriendDeductionExpense,
+  getIncomingPendingRequests,
+  getSenderSplitUpdates,
+  readSplitRequests,
+  removeSplitRequestsBySplitId,
+  SPLIT_REQUESTS_KEY,
+  syncStatusToSenderVault,
+  updateSplitRequest,
+} from './utils/splitRequests';
 import {
   AppAlert,
   AppTab,
@@ -66,6 +79,7 @@ import {
   RecurringExpense,
   SavingsGoal,
   SplitExpense,
+  SplitRequest,
   ToastMessage,
   UserProfile,
 } from './types/expense';
@@ -247,6 +261,17 @@ export default function App() {
   const [gamification, setGamification] = useState<GamificationState>(
     initialSession.accountData.gamification
   );
+  const [splitRequests, setSplitRequests] = useState<SplitRequest[]>(() => readSplitRequests());
+
+  useEffect(() => {
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === SPLIT_REQUESTS_KEY) {
+        setSplitRequests(readSplitRequests());
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, []);
 
   // Modal & notification states
   const [formOpen, setFormOpen] = useState(false);
@@ -728,6 +753,21 @@ export default function App() {
     [recurring]
   );
 
+  const incomingSplitRequests = useMemo(
+    () => getIncomingPendingRequests(splitRequests, activeUserId),
+    [splitRequests, activeUserId]
+  );
+
+  const senderSplitUpdates = useMemo(
+    () => getSenderSplitUpdates(splitRequests, activeUserId),
+    [splitRequests, activeUserId]
+  );
+
+  const availableFriends = useMemo(
+    () => accounts.filter((a) => a.id !== activeUserId),
+    [accounts, activeUserId]
+  );
+
   const handleCompleteOnboarding = (
     newProfile: UserProfile,
     monthlyBudget: number,
@@ -859,7 +899,12 @@ export default function App() {
       setAccounts(readAccountsIndex());
     }
 
+    const freshRequests = readSplitRequests();
+    setSplitRequests(freshRequests);
     clearTransientUi();
+
+    const pendingCount = getIncomingPendingRequests(freshRequests, result.accountId).length;
+    const updatesCount = getSenderSplitUpdates(freshRequests, result.accountId).length;
 
     if (existing && existing.profile) {
       notify(
@@ -867,6 +912,25 @@ export default function App() {
           ? `Password saved! Welcome back, ${existing.profile.name} — previous data restored.`
           : `Welcome back, ${existing.profile.name}! Previous data restored.`
       );
+      if (pendingCount > 0) {
+        setTimeout(() => {
+          notify(
+            `You have ${pendingCount} pending split ${
+              pendingCount === 1 ? 'request' : 'requests'
+            } in Alerts!`,
+            'info'
+          );
+        }, 700);
+      } else if (updatesCount > 0) {
+        setTimeout(() => {
+          notify(
+            `You have ${updatesCount} split ${
+              updatesCount === 1 ? 'update' : 'updates'
+            } in Alerts!`,
+            'info'
+          );
+        }, 700);
+      }
     } else {
       notify(`New account ready for ${result.displayId} — start fresh!`, 'info');
     }
@@ -984,6 +1048,65 @@ export default function App() {
     activeAccountSummary?.passwordHash && activeAccountSummary?.passwordSalt
   );
 
+  const handleVerifyCurrentPassword = async (password: string): Promise<boolean> => {
+    if (!activeAccountSummary) return false;
+    return verifyPassword(password, activeAccountSummary);
+  };
+
+  const handleAcceptSplitRequest = (req: SplitRequest) => {
+    const deductionExpense = buildFriendDeductionExpense(req);
+    setExpenses((prev) => [deductionExpense, ...prev]);
+
+    const { updated, list } = updateSplitRequest(req.id, {
+      status: 'accepted',
+      respondedAt: Date.now(),
+      deductedExpenseId: deductionExpense.id,
+      senderNotified: false,
+    });
+    setSplitRequests(list);
+    if (updated) {
+      syncStatusToSenderVault(updated);
+    }
+    awardProgress({
+      touchStreak: true,
+      extraBadges: [
+        { id: 'first_step', detail: 'Free starter badge for adding 1 expense' },
+      ],
+    });
+    notify(
+      `Split accepted! ${formatCurrency(req.shareAmount, currencyCode)} deducted from your wallet.`
+    );
+    checkThresholdAlertAfterExpense(req.shareAmount, req.categoryId, req.date);
+  };
+
+  const handleDeclineSplitRequest = (req: SplitRequest) => {
+    const { updated, list } = updateSplitRequest(req.id, {
+      status: 'declined',
+      respondedAt: Date.now(),
+      senderNotified: false,
+    });
+    setSplitRequests(list);
+    if (updated) {
+      syncStatusToSenderVault(updated);
+    }
+    notify('Split declined — no money was deducted from your wallet.', 'info');
+  };
+
+  const handleDismissSenderUpdate = (req: SplitRequest) => {
+    const { list } = updateSplitRequest(req.id, { senderNotified: true });
+    setSplitRequests(list);
+  };
+
+  const handleCancelDeclinedSplit = (req: SplitRequest) => {
+    const targetSplit = splits.find((s) => s.id === req.splitId);
+    if (targetSplit?.senderExpenseId) {
+      setExpenses((prev) => prev.filter((e) => e.id !== targetSplit.senderExpenseId));
+    }
+    setSplits((prev) => prev.filter((s) => s.id !== req.splitId));
+    setSplitRequests(removeSplitRequestsBySplitId(req.splitId));
+    notify('Split removed & not applied.', 'info');
+  };
+
   const handleOpenQuickAdd = (mode: 'expense' | 'income' = 'expense') => {
     setEditingExpense(null);
     setEditingIncome(null);
@@ -1059,6 +1182,7 @@ export default function App() {
     note: string;
     paymentMethod: PaymentMethod;
     splitFriendNames?: string[];
+    splitRecipients?: SplitRecipientInput[];
   }) => {
     if (editingExpense) {
       setExpenses((prev) =>
@@ -1076,12 +1200,20 @@ export default function App() {
         )
       );
       notify('Expense updated.');
-    } else if (data.splitFriendNames && data.splitFriendNames.length > 0) {
-      const headcount = data.splitFriendNames.length + 1;
+    } else if (
+      (data.splitRecipients && data.splitRecipients.length > 0) ||
+      (data.splitFriendNames && data.splitFriendNames.length > 0)
+    ) {
+      const recipients: SplitRecipientInput[] =
+        data.splitRecipients && data.splitRecipients.length > 0
+          ? data.splitRecipients
+          : (data.splitFriendNames ?? []).map((name) => ({ name }));
+      const headcount = recipients.length + 1;
       const share = Math.round((data.amount / headcount) * 100) / 100;
       const now = Date.now();
       const catName = categories.find((c) => c.id === data.categoryId)?.name ?? 'Split';
       const title = data.note || `${catName} split`;
+      const splitId = `split-${now}`;
 
       const newExpense: Expense = {
         id: `exp-${now}-${Math.random().toString(36).slice(2, 6)}`,
@@ -1094,22 +1226,53 @@ export default function App() {
       };
 
       const newSplit: SplitExpense = {
-        id: `split-${now}`,
+        id: splitId,
         title,
         totalAmount: data.amount,
         myShare: share,
         date: data.date,
         categoryId: data.categoryId,
-        participants: data.splitFriendNames.map((name) => ({
-          name,
+        senderExpenseId: newExpense.id,
+        participants: recipients.map((r) => ({
+          name: r.name,
           share,
           settled: false,
+          accountId: r.accountId,
+          status: r.accountId ? 'pending' : undefined,
         })),
         createdAt: now,
       };
 
       setExpenses((prev) => [newExpense, ...prev]);
       setSplits((prev) => [newSplit, ...prev]);
+
+      // Send real Accept/Decline alert requests to any registered friend accounts
+      const accountRecipients = recipients.filter(
+        (r): r is { name: string; accountId: string } => Boolean(r.accountId)
+      );
+      if (accountRecipients.length > 0) {
+        const newRequests: SplitRequest[] = accountRecipients.map((r, idx) => ({
+          id: `sreq-${now}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+          splitId,
+          title,
+          totalAmount: data.amount,
+          shareAmount: share,
+          categoryId: data.categoryId,
+          categoryName: catName,
+          paymentMethod: data.paymentMethod,
+          date: data.date,
+          senderAccountId: activeUserId,
+          senderName: profile.name,
+          senderAvatarId: profile.avatarId,
+          senderPhotoUrl: profile.photoUrl,
+          recipientAccountId: r.accountId,
+          recipientName: r.name,
+          status: 'pending',
+          createdAt: now,
+        }));
+        setSplitRequests(addSplitRequests(newRequests));
+      }
+
       awardProgress({
         touchStreak: true,
         extraBadges: [
@@ -1117,7 +1280,14 @@ export default function App() {
           { id: 'bill_splitter', detail: `Split "${title}"` },
         ],
       });
-      notify('Split logged & deducted from wallet!');
+
+      if (accountRecipients.length > 0) {
+        notify(
+          `Split request sent to ${accountRecipients.map((r) => r.name).join(', ')}! Money deducts once they accept.`
+        );
+      } else {
+        notify('Split logged & your share deducted from wallet!');
+      }
       checkThresholdAlertAfterExpense(share, data.categoryId, data.date);
     } else {
       const now = Date.now();
@@ -1249,6 +1419,7 @@ export default function App() {
 
   const handleDeleteSplit = (splitId: string) => {
     setSplits((prev) => prev.filter((s) => s.id !== splitId));
+    setSplitRequests(removeSplitRequestsBySplitId(splitId));
     notify('Split bill removed.', 'info');
   };
 
@@ -1420,13 +1591,17 @@ export default function App() {
                 className="relative min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-slate-700 hover:bg-white/60 transition-colors"
               >
                 <Bell className="w-5 h-5" />
-                {alerts.length > 0 && (
+                {alerts.length + incomingSplitRequests.length + senderSplitUpdates.length > 0 && (
                   <span
                     className={`absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 rounded-full text-[10px] font-bold text-white flex items-center justify-center shadow-sm ${
-                      hasDangerAlerts ? 'bg-rose-600' : 'bg-amber-500'
+                      hasDangerAlerts
+                        ? 'bg-rose-600'
+                        : incomingSplitRequests.length > 0
+                        ? 'bg-violet-600'
+                        : 'bg-amber-500'
                     }`}
                   >
-                    {alerts.length}
+                    {alerts.length + incomingSplitRequests.length + senderSplitUpdates.length}
                   </span>
                 )}
               </button>
@@ -1481,15 +1656,22 @@ export default function App() {
               onClick={() => setAlertsOpen(true)}
               aria-label="Notifications and budget alerts"
               className={`relative min-h-[40px] min-w-[40px] px-3.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 transition-all ${
-                alerts.length > 0
+                alerts.length + incomingSplitRequests.length + senderSplitUpdates.length > 0
                   ? hasDangerAlerts
                     ? 'bg-rose-500/15 backdrop-blur-xl border border-rose-300/80 text-rose-800 hover:bg-rose-500/25'
+                    : incomingSplitRequests.length > 0
+                    ? 'bg-violet-500/15 backdrop-blur-xl border border-violet-300/80 text-violet-900 hover:bg-violet-500/25'
                     : 'bg-amber-500/15 backdrop-blur-xl border border-amber-300/80 text-amber-900 hover:bg-amber-500/25'
                   : 'liquid-glass-pill text-slate-700 hover:bg-white/75'
               }`}
             >
               <Bell className="w-4 h-4" />
-              <span>{alerts.length > 0 ? `${alerts.length} Alert${alerts.length > 1 ? 's' : ''}` : 'Alerts'}</span>
+              <span>
+                {(() => {
+                  const total = alerts.length + incomingSplitRequests.length + senderSplitUpdates.length;
+                  return total > 0 ? `${total} Alert${total > 1 ? 's' : ''}` : 'Alerts';
+                })()}
+              </span>
             </button>
 
             <button
@@ -1702,7 +1884,7 @@ export default function App() {
               <div className="flex items-center gap-2">
                 <Bell className="w-5 h-5 text-violet-600" />
                 <h2 id="alerts-modal-title" className="text-base font-bold text-slate-900">
-                  Budget &amp; Wallet Alerts
+                  Alerts &amp; Split Requests
                 </h2>
               </div>
               <button
@@ -1716,14 +1898,28 @@ export default function App() {
             </div>
 
             <div className="overflow-y-auto p-5 space-y-3 pb-safe">
-              {alerts.length === 0 ? (
+              <SplitAlertsSection
+                incomingRequests={incomingSplitRequests}
+                senderUpdates={senderSplitUpdates}
+                currencyCode={currencyCode}
+                hasPassword={currentUserHasPassword}
+                onVerifyPassword={handleVerifyCurrentPassword}
+                onAcceptRequest={handleAcceptSplitRequest}
+                onDeclineRequest={handleDeclineSplitRequest}
+                onDismissSenderUpdate={handleDismissSenderUpdate}
+                onCancelDeclinedSplit={handleCancelDeclinedSplit}
+              />
+
+              {alerts.length === 0 &&
+              incomingSplitRequests.length === 0 &&
+              senderSplitUpdates.length === 0 ? (
                 <div className="py-8 text-center space-y-2">
                   <div className="mx-auto w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
                     <CheckCircle2 className="w-6 h-6" />
                   </div>
                   <p className="text-sm font-bold text-slate-900">All clear!</p>
                   <p className="text-xs text-slate-500 max-w-xs mx-auto">
-                    You are safely within your monthly and category limits with no low-wallet warnings.
+                    You have no pending split requests and are safely within your budget limits.
                   </p>
                 </div>
               ) : (
@@ -1804,6 +2000,10 @@ export default function App() {
         currencyCode={currencyCode}
         initialExpense={editingExpense}
         initialIncome={editingIncome}
+        availableFriends={availableFriends}
+        hasPassword={currentUserHasPassword}
+        onVerifyPassword={handleVerifyCurrentPassword}
+        onSetPassword={handleSetCurrentPassword}
         onClose={() => {
           setFormOpen(false);
           setEditingExpense(null);

@@ -1,5 +1,5 @@
-import { ArrowDownLeft, ArrowUpRight, Check, Users, X } from 'lucide-react';
-import React, { useEffect, useRef, useState } from 'react';
+import { ArrowDownLeft, ArrowUpRight, Check, Eye, EyeOff, Lock, Users, X } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CURRENCIES, INCOME_SOURCES, PAYMENT_METHODS } from '../constants/defaults';
 import {
   Category,
@@ -9,8 +9,15 @@ import {
   IncomeSource,
   PaymentMethod,
 } from '../types/expense';
+import { findExistingAccount, StoredAccountSummary } from '../utils/accountStorage';
 import { CategoryIcon } from '../utils/categoryIcons';
-import { getTodayISO, isValidISODate } from '../utils/formatters';
+import { formatCurrency, getTodayISO, isValidISODate } from '../utils/formatters';
+import { ProfileAvatar } from './ProfileAvatar';
+
+export interface SplitRecipientInput {
+  name: string;
+  accountId?: string;
+}
 
 interface ExpenseFormProps {
   open: boolean;
@@ -20,6 +27,10 @@ interface ExpenseFormProps {
   initialExpense?: Expense | null;
   initialIncome?: IncomeEntry | null;
   defaultCategoryId?: string;
+  availableFriends?: StoredAccountSummary[];
+  hasPassword?: boolean;
+  onVerifyPassword?: (password: string) => Promise<boolean>;
+  onSetPassword?: (password: string) => Promise<void>;
   onClose: () => void;
   onSaveExpense: (data: {
     amount: number;
@@ -28,6 +39,7 @@ interface ExpenseFormProps {
     note: string;
     paymentMethod: PaymentMethod;
     splitFriendNames?: string[];
+    splitRecipients?: SplitRecipientInput[];
   }) => void;
   onSaveIncome: (data: {
     amount: number;
@@ -50,6 +62,10 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
   initialExpense,
   initialIncome,
   defaultCategoryId = 'food',
+  availableFriends = [],
+  hasPassword = false,
+  onVerifyPassword,
+  onSetPassword,
   onClose,
   onSaveExpense,
   onSaveIncome,
@@ -62,7 +78,12 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
   const [note, setNote] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('UPI');
   const [splitEnabled, setSplitEnabled] = useState(false);
+  const [selectedFriendIds, setSelectedFriendIds] = useState<string[]>([]);
   const [friendNamesInput, setFriendNamesInput] = useState('');
+  const [splitPassword, setSplitPassword] = useState('');
+  const [splitConfirmPassword, setSplitConfirmPassword] = useState('');
+  const [showSplitPassword, setShowSplitPassword] = useState(false);
+  const [verifyingSplit, setVerifyingSplit] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const amountInputRef = useRef<HTMLInputElement>(null);
@@ -101,7 +122,12 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
     }
 
     setSplitEnabled(false);
+    setSelectedFriendIds([]);
     setFriendNamesInput('');
+    setSplitPassword('');
+    setSplitConfirmPassword('');
+    setShowSplitPassword(false);
+    setVerifyingSplit(false);
     setError(null);
 
     const timer = setTimeout(() => {
@@ -119,10 +145,50 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
     return () => window.removeEventListener('keydown', handleEsc);
   }, [open, onClose]);
 
+  const resolvedRecipients = useMemo<SplitRecipientInput[]>(() => {
+    const map = new Map<string, SplitRecipientInput>();
+    for (const fid of selectedFriendIds) {
+      const friend = availableFriends.find((f) => f.id === fid);
+      if (friend) {
+        map.set(`acct:${friend.id}`, { name: friend.name, accountId: friend.id });
+      }
+    }
+    const manualTokens = friendNamesInput
+      .split(',')
+      .map((n) => n.trim())
+      .filter(Boolean);
+    for (const token of manualTokens) {
+      const matched = findExistingAccount(token, availableFriends);
+      if (matched) {
+        map.set(`acct:${matched.id}`, { name: matched.name, accountId: matched.id });
+      } else {
+        map.set(`name:${token.toLowerCase()}`, { name: token });
+      }
+    }
+    return [...map.values()];
+  }, [selectedFriendIds, availableFriends, friendNamesInput]);
+
   if (!open) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const parsedPreviewAmount = Number(amountStr);
+  const splitSharePreview =
+    splitEnabled &&
+    resolvedRecipients.length > 0 &&
+    Number.isFinite(parsedPreviewAmount) &&
+    parsedPreviewAmount > 0
+      ? Math.round((parsedPreviewAmount / (resolvedRecipients.length + 1)) * 100) / 100
+      : 0;
+
+  const toggleFriendSelection = (id: string) => {
+    setSelectedFriendIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+    if (error) setError(null);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (verifyingSplit) return;
     const parsedAmount = Number(amountStr);
 
     if (!amountStr.trim() || !Number.isFinite(parsedAmount) || parsedAmount <= 0) {
@@ -153,15 +219,45 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
     }
 
     let splitFriendNames: string[] | undefined;
+    let splitRecipients: SplitRecipientInput[] | undefined;
     if (splitEnabled && !initialExpense) {
-      splitFriendNames = friendNamesInput
-        .split(',')
-        .map((n) => n.trim())
-        .filter(Boolean);
-      if (splitFriendNames.length === 0) {
-        setError('Enter at least one friend name (comma-separated) or turn off Split.');
+      if (resolvedRecipients.length === 0) {
+        setError('Select a registered friend or enter at least one friend name / mobile number.');
         return;
       }
+
+      if (splitPassword.length < 4) {
+        setError(
+          hasPassword
+            ? 'Please enter your account password to confirm this split.'
+            : 'Create a password (at least 4 characters) to protect split requests.'
+        );
+        return;
+      }
+
+      setVerifyingSplit(true);
+      try {
+        if (hasPassword && onVerifyPassword) {
+          const ok = await onVerifyPassword(splitPassword);
+          if (!ok) {
+            setError('Incorrect password. Enter your account password to send this split.');
+            setVerifyingSplit(false);
+            return;
+          }
+        } else if (!hasPassword && onSetPassword) {
+          if (splitPassword !== splitConfirmPassword) {
+            setError('Passwords do not match. Re-enter the same password.');
+            setVerifyingSplit(false);
+            return;
+          }
+          await onSetPassword(splitPassword);
+        }
+      } finally {
+        setVerifyingSplit(false);
+      }
+
+      splitRecipients = resolvedRecipients;
+      splitFriendNames = resolvedRecipients.map((r) => r.name);
     }
 
     onSaveExpense({
@@ -171,6 +267,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
       note: note.trim(),
       paymentMethod,
       splitFriendNames,
+      splitRecipients,
     });
   };
 
@@ -441,23 +538,127 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
               </button>
 
               {splitEnabled && (
-                <div className="mt-2 p-3 rounded-xl bg-violet-500/10 border border-violet-200/80 space-y-2">
-                  <label
-                    htmlFor="split-friends"
-                    className="block text-xs font-medium text-violet-900"
-                  >
-                    Friend names (comma-separated)
-                  </label>
-                  <input
-                    id="split-friends"
-                    type="text"
-                    placeholder="e.g., Rohan, Meera"
-                    value={friendNamesInput}
-                    onChange={(e) => setFriendNamesInput(e.target.value)}
-                    className="w-full min-h-[40px] rounded-lg liquid-glass-input px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500"
-                  />
-                  <p className="text-xs text-violet-700">
-                    Your share will be deducted from your wallet, and friends&apos; shares will be tracked under Split Bills.
+                <div className="mt-2 p-3.5 rounded-2xl bg-violet-500/10 border border-violet-200/80 space-y-3">
+                  {availableFriends.length > 0 && (
+                    <div className="space-y-1.5">
+                      <span className="block text-xs font-bold text-violet-900">
+                        Select registered friend(s)
+                      </span>
+                      <div className="flex flex-wrap gap-2">
+                        {availableFriends.map((friend) => {
+                          const active = selectedFriendIds.includes(friend.id);
+                          return (
+                            <button
+                              key={friend.id}
+                              type="button"
+                              onClick={() => toggleFriendSelection(friend.id)}
+                              className={`min-h-[38px] pl-1.5 pr-3 py-1 rounded-full border inline-flex items-center gap-2 text-xs font-semibold transition-all ${
+                                active
+                                  ? 'bg-violet-600 text-white border-violet-600 shadow-sm'
+                                  : 'bg-white/80 text-slate-800 border-white/90 hover:bg-white'
+                              }`}
+                            >
+                              <ProfileAvatar
+                                name={friend.name}
+                                avatarId={friend.avatarId}
+                                photoUrl={friend.photoUrl}
+                                className="w-6 h-6 rounded-full"
+                                textClassName="text-[10px] font-bold"
+                              />
+                              <span>{friend.name}</span>
+                              {active && <Check className="w-3.5 h-3.5" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  <div>
+                    <label
+                      htmlFor="split-friends"
+                      className="block text-xs font-medium text-violet-900 mb-1"
+                    >
+                      {availableFriends.length > 0
+                        ? 'Or add friend name / mobile number'
+                        : 'Friend mobile number, ID, or name (comma-separated)'}
+                    </label>
+                    <input
+                      id="split-friends"
+                      type="text"
+                      placeholder="e.g., 9876543210, Rohan"
+                      value={friendNamesInput}
+                      onChange={(e) => {
+                        setFriendNamesInput(e.target.value);
+                        if (error) setError(null);
+                      }}
+                      className="w-full min-h-[40px] rounded-xl liquid-glass-input px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                    />
+                  </div>
+
+                  {splitSharePreview > 0 && (
+                    <div className="rounded-xl bg-white/70 border border-white px-3 py-2 text-xs text-slate-800 flex items-center justify-between gap-2">
+                      <span>
+                        Split {resolvedRecipients.length + 1} ways ({resolvedRecipients.map((r) => r.name).join(', ')} + you)
+                      </span>
+                      <span className="font-bold tabular-nums text-violet-700 shrink-0">
+                        {formatCurrency(splitSharePreview, currencyCode)} each
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="space-y-2 pt-1 border-t border-violet-200/70">
+                    <label
+                      htmlFor="split-password"
+                      className="block text-xs font-bold text-violet-950"
+                    >
+                      {hasPassword
+                        ? 'Enter your password to confirm split *'
+                        : 'Create a password to secure split *'}
+                    </label>
+                    <div className="relative">
+                      <Lock className="w-4 h-4 text-violet-600 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
+                      <input
+                        id="split-password"
+                        type={showSplitPassword ? 'text' : 'password'}
+                        autoComplete={hasPassword ? 'current-password' : 'new-password'}
+                        maxLength={64}
+                        placeholder={hasPassword ? 'Your account password' : 'At least 4 characters'}
+                        value={splitPassword}
+                        onChange={(e) => {
+                          setSplitPassword(e.target.value);
+                          if (error) setError(null);
+                        }}
+                        className="w-full min-h-[42px] rounded-xl liquid-glass-input pl-9 pr-10 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowSplitPassword((v) => !v)}
+                        aria-label={showSplitPassword ? 'Hide password' : 'Show password'}
+                        className="absolute right-1.5 top-1/2 -translate-y-1/2 min-h-[34px] min-w-[34px] rounded-lg flex items-center justify-center text-slate-500 hover:bg-white/60"
+                      >
+                        {showSplitPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+
+                    {!hasPassword && (
+                      <input
+                        type={showSplitPassword ? 'text' : 'password'}
+                        autoComplete="new-password"
+                        maxLength={64}
+                        placeholder="Confirm password"
+                        value={splitConfirmPassword}
+                        onChange={(e) => {
+                          setSplitConfirmPassword(e.target.value);
+                          if (error) setError(null);
+                        }}
+                        className="w-full min-h-[42px] rounded-xl liquid-glass-input px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                      />
+                    )}
+                  </div>
+
+                  <p className="text-[11px] text-violet-800 leading-relaxed">
+                    Registered friends receive an <strong>Accept / Decline</strong> alert. Money is deducted from their wallet <strong>only if they accept</strong>.
                   </p>
                 </div>
               )}
@@ -481,19 +682,24 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
             </button>
             <button
               type="submit"
-              className={`flex-[2] min-h-[48px] rounded-2xl text-sm font-bold text-white flex items-center justify-center gap-2 shadow-md transition-all active:scale-[0.99] ${
+              disabled={verifyingSplit}
+              className={`flex-[2] min-h-[48px] rounded-2xl text-sm font-bold text-white flex items-center justify-center gap-2 shadow-md transition-all active:scale-[0.99] disabled:opacity-70 ${
                 mode === 'income'
                   ? 'bg-gradient-to-r from-emerald-500 to-teal-600 shadow-emerald-500/20'
                   : 'bg-gradient-to-r from-[#7C3AED] to-[#8B5CF6] shadow-violet-500/20'
               }`}
             >
               <Check className="w-4 h-4" />
-              {mode === 'income'
+              {verifyingSplit
+                ? 'Verifying…'
+                : mode === 'income'
                 ? initialIncome
                   ? 'Update Money'
                   : 'Add to Wallet'
                 : initialExpense
                 ? 'Update Expense'
+                : splitEnabled
+                ? 'Send Split Request'
                 : 'Save Expense'}
             </button>
           </div>

@@ -120,10 +120,14 @@ export interface RecurringExpense {
   active: boolean;
 }
 
+export type SplitRequestStatus = 'pending' | 'accepted' | 'declined';
+
 export interface SplitParticipant {
   name: string;
   share: number;
   settled: boolean;
+  accountId?: string;
+  status?: SplitRequestStatus;
 }
 
 export interface SplitExpense {
@@ -135,6 +139,30 @@ export interface SplitExpense {
   categoryId: string;
   participants: SplitParticipant[];
   createdAt: number;
+  senderExpenseId?: string;
+}
+
+export interface SplitRequest {
+  id: string;
+  splitId: string;
+  title: string;
+  totalAmount: number;
+  shareAmount: number;
+  categoryId: string;
+  categoryName: string;
+  paymentMethod: PaymentMethod;
+  date: string;
+  senderAccountId: string;
+  senderName: string;
+  senderAvatarId: string;
+  senderPhotoUrl?: string;
+  recipientAccountId: string;
+  recipientName: string;
+  status: SplitRequestStatus;
+  createdAt: number;
+  respondedAt?: number;
+  senderNotified?: boolean;
+  deductedExpenseId?: string;
 }
 
 export type BadgeId =
