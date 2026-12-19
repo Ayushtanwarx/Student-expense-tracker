@@ -2,6 +2,7 @@ import {
   Camera,
   Check,
   Download,
+  LogOut,
   Plus,
   Smartphone,
   Trash2,
@@ -21,6 +22,7 @@ import { ProfileAvatar, ProfilePhotoModal } from './ProfileAvatar';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface SettingsPageProps {
+  userId: string;
   profile: UserProfile;
   currencyCode: CurrencyCode;
   categories: Category[];
@@ -30,6 +32,7 @@ interface SettingsPageProps {
   onAddCategory: (category: Omit<Category, 'id' | 'isCustom'>) => void;
   onDeleteCategory: (id: string) => void;
   onImportExpenses: (expenses: Expense[]) => void;
+  onRequestLogout: () => void;
   onRequestResetAll: () => void;
   onNotify: (text: string, type?: 'success' | 'info' | 'error') => void;
 }
@@ -42,6 +45,7 @@ interface SettingsPageProps {
  * - CSV Export/Import, Reset All Data, and PWA Install
  */
 export const SettingsPage: React.FC<SettingsPageProps> = ({
+  userId,
   profile,
   currencyCode,
   categories,
@@ -51,6 +55,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   onAddCategory,
   onDeleteCategory,
   onImportExpenses,
+  onRequestLogout,
   onRequestResetAll,
   onNotify,
 }) => {
@@ -176,6 +181,36 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
   return (
     <div className="space-y-6">
+      {/* Account & Session (Log Out / Switch User) */}
+      <div className="rounded-3xl liquid-glass p-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3 min-w-0">
+          <ProfileAvatar
+            name={profile.name}
+            avatarId={profile.avatarId}
+            photoUrl={profile.photoUrl}
+            className="w-11 h-11 rounded-2xl border border-white/90 shadow-sm shrink-0"
+            textClassName="text-sm font-bold"
+          />
+          <div className="min-w-0">
+            <h3 className="text-sm sm:text-base font-bold text-slate-900 truncate">
+              {profile.name}
+            </h3>
+            <p className="text-xs text-slate-600 truncate">
+              Signed in as ID:{' '}
+              <span className="font-bold text-violet-700">{userId}</span>
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onRequestLogout}
+          className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-2xl liquid-glass-pill hover:bg-white/90 border border-violet-200/80 text-sm font-bold text-violet-700 transition-colors"
+        >
+          <LogOut className="w-4 h-4" />
+          Log Out / Switch User
+        </button>
+      </div>
+
       {/* Student Profile Details */}
       <form
         onSubmit={handleSaveProfile}

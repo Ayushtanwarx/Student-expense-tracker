@@ -1,4 +1,5 @@
 import React from 'react';
+import appLogoImg from '../assets/app-logo.png';
 
 interface BrandLogoProps {
   size?: number;
@@ -6,11 +7,9 @@ interface BrandLogoProps {
   className?: string;
 }
 
-const APP_ICON_SRC = '/pwa-512x512.png?v=3';
-
 /**
- * StudentSpend brand icon using the cropped pure-white glossy golden wallet app icon.
- * Zero outer black margins so it sits cleanly inside glass squircles at every resolution.
+ * StudentSpend brand icon using the bundled, seamless pure-white glossy golden wallet app icon.
+ * Content-hashed via Vite bundling so mobile browsers never serve stale or black-edged assets.
  */
 export const BrandLogo: React.FC<BrandLogoProps> = ({
   size = 36,
@@ -25,10 +24,10 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
       style={{ width: frameSize, height: frameSize }}
     >
       <img
-        src={APP_ICON_SRC}
+        src={appLogoImg}
         alt="StudentSpend logo"
         draggable={false}
-        className="w-full h-full object-cover pointer-events-none select-none"
+        className="w-full h-full object-cover pointer-events-none select-none block"
       />
     </div>
   );

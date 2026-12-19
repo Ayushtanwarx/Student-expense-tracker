@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Flame,
   LayoutDashboard,
+  LogOut,
   PiggyBank,
   Plus,
   Settings,
@@ -23,6 +24,7 @@ import { ConfirmDialog } from './components/ConfirmDialog';
 import { Dashboard } from './components/Dashboard';
 import { ExpenseForm } from './components/ExpenseForm';
 import { InsightsPage } from './components/InsightsPage';
+import { LoginScreen } from './components/LoginScreen';
 import { OnboardingForm } from './components/OnboardingForm';
 import { Preloader } from './components/Preloader';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
@@ -35,7 +37,17 @@ import {
   DEFAULT_CATEGORIES,
   EMPTY_BUDGET,
 } from './constants/defaults';
-import { useLocalStorage } from './hooks/useLocalStorage';
+import {
+  bootstrapInitialSession,
+  createEmptyAccountData,
+  deleteSavedAccount,
+  normalizeUserId,
+  readAccountData,
+  readAccountsIndex,
+  saveAccountData,
+  StoredAccountSummary,
+  writeActiveUserId,
+} from './utils/accountStorage';
 import {
   AppAlert,
   AppTab,
@@ -197,48 +209,39 @@ export default function App() {
     }
   }, []);
 
-  // Student Profile (null on first launch -> OnboardingForm)
-  const [profile, setProfile] = useLocalStorage<UserProfile | null>(
-    'studentspend_profile',
-    null
-  );
+  // Bootstrap per-user session (auto-migrates legacy single-user localStorage once)
+  const initialSessionRef = useRef<ReturnType<typeof bootstrapInitialSession> | null>(null);
+  if (initialSessionRef.current === null) {
+    initialSessionRef.current = bootstrapInitialSession();
+  }
+  const initialSession = initialSessionRef.current;
 
-  // Real-only persistent localStorage state (ZERO demo data)
-  const [expenses, setExpenses] = useLocalStorage<Expense[]>(
-    'studentspend_expenses',
-    []
+  const [accounts, setAccounts] = useState<StoredAccountSummary[]>(initialSession.accounts);
+  const [activeUserId, setActiveUserId] = useState<string | null>(initialSession.activeUserId);
+  const [activeDisplayId, setActiveDisplayId] = useState<string>(initialSession.activeDisplayId);
+
+  // Per-user persistent state (ZERO demo data, strictly scoped to activeUserId)
+  const [profile, setProfile] = useState<UserProfile | null>(
+    initialSession.accountData.profile
   );
-  const [incomes, setIncomes] = useLocalStorage<IncomeEntry[]>(
-    'studentspend_incomes',
-    []
+  const [expenses, setExpenses] = useState<Expense[]>(initialSession.accountData.expenses);
+  const [incomes, setIncomes] = useState<IncomeEntry[]>(initialSession.accountData.incomes);
+  const [categories, setCategories] = useState<Category[]>(
+    initialSession.accountData.categories
   );
-  const [categories, setCategories] = useLocalStorage<Category[]>(
-    'studentspend_categories',
-    DEFAULT_CATEGORIES
+  const [budget, setBudget] = useState<BudgetConfig>(initialSession.accountData.budget);
+  const [savingsGoal, setSavingsGoal] = useState<SavingsGoal | null>(
+    initialSession.accountData.savingsGoal
   );
-  const [budget, setBudget] = useLocalStorage<BudgetConfig>(
-    'studentspend_budget',
-    EMPTY_BUDGET
+  const [recurring, setRecurring] = useState<RecurringExpense[]>(
+    initialSession.accountData.recurring
   );
-  const [savingsGoal, setSavingsGoal] = useLocalStorage<SavingsGoal | null>(
-    'studentspend_savings_goal',
-    null
+  const [splits, setSplits] = useState<SplitExpense[]>(initialSession.accountData.splits);
+  const [currencyCode, setCurrencyCode] = useState<CurrencyCode>(
+    initialSession.accountData.currencyCode
   );
-  const [recurring, setRecurring] = useLocalStorage<RecurringExpense[]>(
-    'studentspend_recurring',
-    []
-  );
-  const [splits, setSplits] = useLocalStorage<SplitExpense[]>(
-    'studentspend_splits',
-    []
-  );
-  const [currencyCode, setCurrencyCode] = useLocalStorage<CurrencyCode>(
-    'studentspend_currency',
-    'INR'
-  );
-  const [gamification, setGamification] = useLocalStorage<GamificationState>(
-    'studentspend_gamification',
-    createEmptyGamification
+  const [gamification, setGamification] = useState<GamificationState>(
+    initialSession.accountData.gamification
   );
 
   // Modal & notification states
@@ -249,13 +252,51 @@ export default function App() {
   const [deletingExpense, setDeletingExpense] = useState<Expense | null>(null);
   const [deletingIncome, setDeletingIncome] = useState<IncomeEntry | null>(null);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [giftedBadgeRecord, setGiftedBadgeRecord] = useState<EarnedBadgeRecord | null>(null);
   const [preloaderDone, setPreloaderDone] = useState(false);
   const handlePreloaderDone = useCallback(() => setPreloaderDone(true), []);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
-  const startupSyncedRef = useRef(false);
+  const startupSyncedForUserRef = useRef<string | null>(null);
+  const loadedForUserIdRef = useRef<string | null>(initialSession.activeUserId);
+
+  // Synchronously persist active user's entire workspace to their isolated vault
+  useEffect(() => {
+    if (!activeUserId) return;
+    if (loadedForUserIdRef.current !== activeUserId) return;
+    if (!profile) return;
+    saveAccountData(
+      activeUserId,
+      {
+        profile,
+        expenses,
+        incomes,
+        categories,
+        budget,
+        savingsGoal,
+        recurring,
+        splits,
+        currencyCode,
+        gamification,
+      },
+      activeDisplayId
+    );
+  }, [
+    activeUserId,
+    activeDisplayId,
+    profile,
+    expenses,
+    incomes,
+    categories,
+    budget,
+    savingsGoal,
+    recurring,
+    splits,
+    currencyCode,
+    gamification,
+  ]);
 
   const notify = useCallback((text: string, type: 'success' | 'info' | 'error' = 'success') => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -265,11 +306,12 @@ export default function App() {
     }, 3600);
   }, []);
 
-  // One-time startup sanitation (removes any legacy demo savings goal / demo entries / removed game badges)
-  // + real streak validation + fixed auto-cut expense processing
+  // Per-user startup sanitation + real streak validation + fixed auto-cut expense processing
   useEffect(() => {
-    if (startupSyncedRef.current) return;
-    startupSyncedRef.current = true;
+    if (!activeUserId) return;
+    if (loadedForUserIdRef.current !== activeUserId) return;
+    if (startupSyncedForUserRef.current === activeUserId) return;
+    startupSyncedForUserRef.current = activeUserId;
 
     const todayISO = getTodayISO();
     const yesterdayISO = getYesterdayISO();
@@ -352,6 +394,7 @@ export default function App() {
       setRecurring(cleanRecurring);
     }
   }, [
+    activeUserId,
     expenses,
     incomes,
     recurring,
@@ -731,16 +774,147 @@ export default function App() {
     notify(`Welcome, ${newProfile.name}! Free 3D Welcome Badge unlocked!`);
   };
 
+  const applyAccountDataToState = (data: ReturnType<typeof createEmptyAccountData>) => {
+    setProfile(data.profile);
+    setExpenses(data.expenses);
+    setIncomes(data.incomes);
+    setCategories(data.categories);
+    setBudget(data.budget);
+    setSavingsGoal(data.savingsGoal);
+    setRecurring(data.recurring);
+    setSplits(data.splits);
+    setCurrencyCode(data.currencyCode);
+    setGamification(data.gamification);
+  };
+
+  const clearTransientUi = () => {
+    setFormOpen(false);
+    setEditingExpense(null);
+    setEditingIncome(null);
+    setDeletingExpense(null);
+    setDeletingIncome(null);
+    setResetConfirmOpen(false);
+    setLogoutConfirmOpen(false);
+    setAlertsOpen(false);
+    setGiftedBadgeRecord(null);
+    setActiveTab('dashboard');
+  };
+
+  const handleLoginWithId = (rawUserId: string) => {
+    const normalized = normalizeUserId(rawUserId);
+    if (!normalized) return;
+    const displayId = rawUserId.trim();
+    const existing = readAccountData(normalized);
+    const nextData = existing ?? createEmptyAccountData();
+
+    loadedForUserIdRef.current = normalized;
+    startupSyncedForUserRef.current = null;
+    writeActiveUserId(normalized);
+    setActiveUserId(normalized);
+    setActiveDisplayId(
+      accounts.find((a) => a.id === normalized)?.displayId || displayId
+    );
+    applyAccountDataToState(nextData);
+    clearTransientUi();
+
+    if (existing && existing.profile) {
+      notify(`Welcome back, ${existing.profile.name}! Your data is restored.`);
+    } else {
+      notify(`New User ID "${displayId}" ready — start fresh!`, 'info');
+    }
+  };
+
+  const handleConfirmLogout = () => {
+    if (activeUserId && loadedForUserIdRef.current === activeUserId && profile) {
+      saveAccountData(
+        activeUserId,
+        {
+          profile,
+          expenses,
+          incomes,
+          categories,
+          budget,
+          savingsGoal,
+          recurring,
+          splits,
+          currencyCode,
+          gamification,
+        },
+        activeDisplayId
+      );
+    }
+
+    const previousName = profile?.name;
+    loadedForUserIdRef.current = null;
+    startupSyncedForUserRef.current = null;
+    writeActiveUserId(null);
+    setActiveUserId(null);
+    setActiveDisplayId('');
+    applyAccountDataToState(createEmptyAccountData());
+    setAccounts(readAccountsIndex());
+    clearTransientUi();
+
+    if (previousName) {
+      notify(`Logged out ${previousName}. Your data is saved under your ID.`, 'info');
+    }
+  };
+
+  const handleDeleteSavedAccount = (userId: string) => {
+    const nextAccounts = deleteSavedAccount(userId);
+    setAccounts(nextAccounts);
+    notify('Saved account removed from this device.', 'info');
+  };
+
+  const toastOverlay = (
+    <div
+      aria-live="polite"
+      className="fixed top-18 md:top-6 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-[calc(100vw-2rem)]"
+    >
+      {toasts.map((toast) => (
+        <div
+          key={toast.id}
+          className={`px-4 py-2.5 rounded-2xl text-xs font-bold backdrop-blur-xl shadow-lg border transition-all ${
+            toast.type === 'error'
+              ? 'bg-rose-600/90 text-white border-rose-300/60'
+              : toast.type === 'info'
+              ? 'bg-slate-900/85 text-white border-white/25'
+              : 'bg-violet-600/90 text-white border-white/40'
+          }`}
+        >
+          {toast.text}
+        </div>
+      ))}
+    </div>
+  );
+
+  if (!activeUserId) {
+    return (
+      <>
+        {!preloaderDone && <Preloader onDone={handlePreloaderDone} />}
+        <LoginScreen
+          accounts={accounts}
+          onContinueWithId={handleLoginWithId}
+          onDeleteAccount={handleDeleteSavedAccount}
+        />
+        {toastOverlay}
+      </>
+    );
+  }
+
   if (!profile) {
     return (
       <>
         {!preloaderDone && <Preloader onDone={handlePreloaderDone} />}
         <OnboardingForm
+          key={activeUserId}
+          userId={activeDisplayId || activeUserId}
           initialBudget={budget.monthlyLimit}
           currencyCode={currencyCode}
           onChangeCurrency={setCurrencyCode}
+          onSwitchAccount={handleConfirmLogout}
           onSaveProfile={handleCompleteOnboarding}
         />
+        {toastOverlay}
       </>
     );
   }
@@ -1101,7 +1275,7 @@ export default function App() {
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold text-slate-900 truncate">{profile.name}</p>
               <p className="text-[11px] text-slate-600 truncate">
-                {gamification.currentStreak}d streak · {gamification.unlockedBadges.length} badges
+                ID: {activeDisplayId || activeUserId} · {gamification.unlockedBadges.length} badges
               </p>
             </div>
           </button>
@@ -1148,7 +1322,15 @@ export default function App() {
           })}
         </nav>
 
-        <div className="p-4 border-t border-white/60">
+        <div className="p-4 border-t border-white/60 space-y-2.5">
+          <button
+            type="button"
+            onClick={() => setLogoutConfirmOpen(true)}
+            className="w-full min-h-[42px] rounded-2xl liquid-glass-pill hover:bg-white/85 border border-white/80 text-xs font-bold text-slate-700 hover:text-violet-700 flex items-center justify-center gap-2 transition-colors"
+          >
+            <LogOut className="w-4 h-4" />
+            <span>Log Out / Switch User</span>
+          </button>
           <PWAInstallButton />
         </div>
       </aside>
@@ -1336,6 +1518,8 @@ export default function App() {
 
           {activeTab === 'settings' && (
             <SettingsPage
+              key={activeUserId}
+              userId={activeDisplayId || activeUserId}
               profile={profile}
               currencyCode={currencyCode}
               categories={categories}
@@ -1345,6 +1529,7 @@ export default function App() {
               onAddCategory={handleAddCategory}
               onDeleteCategory={handleDeleteCategory}
               onImportExpenses={handleImportExpenses}
+              onRequestLogout={() => setLogoutConfirmOpen(true)}
               onRequestResetAll={() => setResetConfirmOpen(true)}
               onNotify={notify}
             />
@@ -1599,33 +1784,25 @@ export default function App() {
       <ConfirmDialog
         open={resetConfirmOpen}
         title="Reset All Data?"
-        description="This will permanently erase your wallet money, expenses, budgets, savings goals, streaks, 3D badges, custom categories, and split bills stored in this browser."
+        description={`This will permanently erase the wallet money, expenses, budgets, savings goals, streaks, 3D badges, custom categories, and split bills for User ID "${activeDisplayId || activeUserId}".`}
         confirmLabel="Reset everything"
         destructive
         onConfirm={handleResetAllData}
         onCancel={() => setResetConfirmOpen(false)}
       />
 
+      {/* Log Out / Switch User Confirmation Modal */}
+      <ConfirmDialog
+        open={logoutConfirmOpen}
+        title="Log Out?"
+        description={`All data for ${profile.name} will be saved safely under User ID "${activeDisplayId || activeUserId}". You can log back in anytime, or enter a new ID for a clean workspace.`}
+        confirmLabel="Log Out"
+        onConfirm={handleConfirmLogout}
+        onCancel={() => setLogoutConfirmOpen(false)}
+      />
+
       {/* Toast Notifications */}
-      <div
-        aria-live="polite"
-        className="fixed top-18 md:top-6 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-[calc(100vw-2rem)]"
-      >
-        {toasts.map((toast) => (
-          <div
-            key={toast.id}
-            className={`px-4 py-2.5 rounded-2xl text-xs font-bold backdrop-blur-xl shadow-lg border transition-all ${
-              toast.type === 'error'
-                ? 'bg-rose-600/90 text-white border-rose-300/60'
-                : toast.type === 'info'
-                ? 'bg-slate-900/85 text-white border-white/25'
-                : 'bg-violet-600/90 text-white border-white/40'
-            }`}
-          >
-            {toast.text}
-          </div>
-        ))}
-      </div>
+      {toastOverlay}
 
       {/* Offline Indicator */}
       <OfflineIndicator />

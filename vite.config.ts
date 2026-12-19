@@ -17,7 +17,7 @@ export default defineConfig(() => {
           if (!rawUrl || !rawUrl.startsWith('http')) return html;
           const base = rawUrl.replace(/\/$/, '');
           return html
-            .replace(/content="\/og-image\.png\?v=3"/g, `content="${base}/og-image.png?v=3"`)
+            .replace(/content="\/og-image\.png\?v=\d+"/g, `content="${base}/og-image.png?v=4"`)
             .replace(
               '<meta property="og:type" content="website" />',
               `<meta property="og:type" content="website" />\n    <meta property="og:url" content="${base}/" />`
@@ -46,19 +46,19 @@ export default defineConfig(() => {
           scope: '/',
           icons: [
             {
-              src: '/pwa-192x192.png',
+              src: '/pwa-192x192.png?v=4',
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-512x512.png',
+              src: '/pwa-512x512.png?v=4',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-maskable-512x512.png',
+              src: '/pwa-maskable-512x512.png?v=4',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',
@@ -66,6 +66,10 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+          cleanupOutdatedCaches: true,
+          clientsClaim: true,
+          skipWaiting: true,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
           runtimeCaching: [
             {
@@ -99,7 +103,7 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: true,
+          enabled: false,
           type: 'module',
         },
       }),

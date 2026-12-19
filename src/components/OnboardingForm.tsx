@@ -6,10 +6,12 @@ import { BrandLogo } from './BrandLogo';
 import { ProfileAvatar, ProfilePhotoModal } from './ProfileAvatar';
 
 interface OnboardingFormProps {
+  userId?: string;
   initialProfile?: UserProfile | null;
   initialBudget: number;
   currencyCode: CurrencyCode;
   onChangeCurrency: (code: CurrencyCode) => void;
+  onSwitchAccount?: () => void;
   onSaveProfile: (
     profile: UserProfile,
     monthlyBudget: number,
@@ -21,10 +23,12 @@ interface OnboardingFormProps {
  * First-run Student Profile & Onboarding screen with iOS Liquid Glass styling.
  */
 export const OnboardingForm: React.FC<OnboardingFormProps> = ({
+  userId,
   initialProfile,
   initialBudget,
   currencyCode,
   onChangeCurrency,
+  onSwitchAccount,
   onSaveProfile,
 }) => {
   const [name, setName] = useState(initialProfile?.name ?? '');
@@ -137,6 +141,22 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
               <p className="text-xs sm:text-sm text-purple-100/95 mt-0.5">
                 Personalize your wallet, profile photo, and streaks.
               </p>
+              {userId && (
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-white/20 border border-white/35 text-[11px] font-bold text-white">
+                    ID: {userId}
+                  </span>
+                  {onSwitchAccount && (
+                    <button
+                      type="button"
+                      onClick={onSwitchAccount}
+                      className="text-[11px] font-semibold text-purple-100 underline underline-offset-2 hover:text-white"
+                    >
+                      Change ID
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </div>
